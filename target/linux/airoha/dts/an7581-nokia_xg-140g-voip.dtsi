@@ -17,8 +17,8 @@
 		interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>;
 		airoha,scu = <&scuclk>;
 		airoha,chip-scu = <&chip_scu>;
-		/* AN7581 PCM/SPI SCU table (vendor HIR 0xc). */
-		airoha,scu-hir = <0xc>;
+		/* Vendor HIR 0xe maps to SCU 0x218 (HIR 0xc is 0x214/I2S). */
+		airoha,scu-hir = <0xe>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&pcm1_pins>;
 		status = "okay";
@@ -30,8 +30,8 @@
 		reg-names = "csi";
 		airoha,scu = <&scuclk>;
 		airoha,chip-scu = <&chip_scu>;
-		/* AN7581 PCM/SPI SCU table (vendor HIR 0xc). */
-		airoha,scu-hir = <0xc>;
+		/* Vendor HIR 0xe maps to SCU 0x218 (HIR 0xc is 0x214/I2S). */
+		airoha,scu-hir = <0xe>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&pcm_spi_cs1_pins>;
 		status = "okay";
