@@ -10,7 +10,7 @@
 
 / {
 	pcm0: pcm@1fbd0000 {
-		compatible = "airoha,an7583-pcm", "airoha,an7581-pcm";
+		compatible = "airoha,an758x-pcm";
 		reg = <0x0 0x1fbd0000 0x0 0x1000>;
 		reg-names = "pcm";
 		interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>;
@@ -21,7 +21,7 @@
 	};
 
 	csi0: csi@1fbd1000 {
-		compatible = "airoha,an7583-csi", "airoha,an7581-csi";
+		compatible = "airoha,an758x-csi";
 		reg = <0x0 0x1fbd1000 0x0 0x1000>;
 		reg-names = "csi";
 		airoha,scu = <&scuclk>;

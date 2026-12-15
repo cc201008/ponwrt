@@ -6,12 +6,12 @@
  * The PEF32001 is connected to the AN7581 PCM-SPI wrapper (the same
  * block the HG5582A uses for ZSI) on chip select 1.  Control traffic
  * uses the wrapper at 0x1fbd1000; audio uses PCM1 slots 22..25 and the
- * normal an7581-pcm engine on slot 4.
+ * normal an758x-pcm engine on slot 4.
  */
 
 / {
 	pcm0: pcm@1fbd0000 {
-		compatible = "airoha,an7581-pcm";
+		compatible = "airoha,an758x-pcm";
 		reg = <0x0 0x1fbd0000 0x0 0x1000>;
 		reg-names = "pcm";
 		interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>;
@@ -25,7 +25,7 @@
 	};
 
 	csi0: csi@1fbd1000 {
-		compatible = "airoha,an7581-csi";
+		compatible = "airoha,an758x-csi";
 		reg = <0x0 0x1fbd1000 0x0 0x1000>;
 		reg-names = "csi";
 		airoha,scu = <&scuclk>;

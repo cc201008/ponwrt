@@ -14,8 +14,8 @@
  *
  * HG5582A is the single-FXS variant of the HG5382A family. It uses the same
  * AN7581 PON/LAN platform, parallel NAND and GPY211 2.5G PHY, but has no
- * WiFi or USB and exposes one Le9641 ZSI FXS line.  The AN7581 voice
- * nodes are added by the AN7581-specific voice driver, not the EN75xx stack.
+ * WiFi or USB and exposes one Le9641 ZSI FXS line.  The AN758x voice
+ * nodes are added by the AN758x voice driver, not the EN75xx stack.
  */
 
 / {
@@ -107,13 +107,13 @@
 };
 
 /*
- * AN7581 voice: the PCM engine, ZSI wrapper and Le9641 SLIC are separate
+ * AN758x voice: the PCM engine, ZSI wrapper and Le9641 SLIC are separate
  * drivers.  Do not bind the EN75xx PCM/ZSI/voice stack here.
  */
 
 / {
 	pcm0: pcm@1fbd0000 {
-		compatible = "airoha,an7581-pcm";
+		compatible = "airoha,an758x-pcm";
 		reg = <0x0 0x1fbd0000 0x0 0x1000>;
 		reg-names = "pcm";
 		interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>;
@@ -125,7 +125,7 @@
 	};
 
 	zsi0: zsi@1fbd1000 {
-		compatible = "airoha,an7581-zsi";
+		compatible = "airoha,an758x-zsi";
 		reg = <0x0 0x1fbd1000 0x0 0x1000>;
 		reg-names = "zsi";
 		airoha,scu = <&scuclk>;

@@ -86,9 +86,9 @@ endef
 TARGET_DEVICES += nokia_xg-040g-mf-ubi
 
 define Device/nokia_xg-140g-mf-voice-packages
-  DEVICE_PACKAGES += kmod-slic-core kmod-an7581-pcm kmod-an7581-csi \
+  DEVICE_PACKAGES += kmod-slic-core kmod-an758x-pcm kmod-an758x-csi \
 	kmod-pef32001 \
-	kmod-fxs-core kmod-an7581-fxs \
+	kmod-fxs-core kmod-an758x-fxs \
 	asterisk asterisk-chan-fxs asterisk-app-stack asterisk-app-verbose \
 	asterisk-func-volume asterisk-func-jitterbuffer \
 	asterisk-app-read asterisk-app-waituntil asterisk-app-senddtmf \
