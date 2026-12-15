@@ -35,6 +35,14 @@
 		airoha,csi = <&csi0>;
 		airoha,pcm = <&pcm0>;
 		airoha,bus-slots = <4>;
+		/*
+		 * PEF32001 INT is GPIO5, active low.  It stays asserted while
+		 * the outbox holds an event; the threaded IRQ drains the
+		 * mailbox before the line is unmasked again.  The open-drain
+		 * output needs the SoC pull-up on pin 7.
+		 */
+		int-gpios = <&an7583_pinctrl 5 GPIO_ACTIVE_LOW>;
+		maxlinear,int-pull-bit = <5>;
 		reset-gpios = <&an7583_pinctrl 12 GPIO_ACTIVE_LOW>;
 		reset-interval-ms = <10>;
 		status = "okay";
