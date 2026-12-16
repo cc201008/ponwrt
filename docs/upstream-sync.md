@@ -91,6 +91,19 @@ git fetch pbs05 && git merge pbs05/master
 scripts/check-patch-stack.sh airoha
 scripts/check-patch-stack.sh airoha --strict   # 补丁栈清理干净后作为 CI 门禁
 
+# 1a) 内核 bump 后的补丁刷新约定
+#     strict 报 offset/fuzz 时，不要手改 hunk 行号。按构建顺序重新解包
+#     linux-<ver>.tar.xz、覆盖 files/ overlay，再逐个 patch 套用，记录每个
+#     文件套用前后的内容，用 git diff --no-index 重新生成补丁正文；保留
+#     mail header、diffstat、`-- ` 尾注与非 git 格式补丁的文件段风格。
+#     刷新后除了有意修复（见下），最终内核树应与刷新前逐字节一致。
+#
+#     特别注意 diffstat 与 hunk 头计数：patch(1) 只按 hunk 头声明的行数
+#     读取正文，新文件 hunk 末尾多出的 `+` 行会被静默丢弃。2026-12-16
+#     同步就因此发现 403 丢了 MODULE_LICENSE("GPL")、650 丢了
+#     module_exit(xt_flowoffload_tg_exit)；只修正 diffstat 不够，必须同时
+#     校正 @@ -0,0 +1,N @@ 的 N。
+
 # 1b) 关键硬件功能断言（USB SerDes host mode、DTS usb0/phy、Kconfig、设备包）
 scripts/check-airoha-critical.sh
 

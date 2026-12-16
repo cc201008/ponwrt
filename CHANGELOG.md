@@ -3,6 +3,37 @@
 本文件记录固件仓库的重要功能、稳定性和维护变更。常规的
 ImmortalWrt 上游合并不逐项展开，仅记录会影响本设备构建或运行行为的内容。
 
+## 2026-12-16
+
+### ImmortalWrt 上游同步（aea2f224 → 78eb1c4a）
+
+- 合并 `upstream/master` `78eb1c4a`，共 524 个提交（其中非 merge 522 个）；
+  内核 6.18.66 → 6.18.67。
+- 上游 Airoha 变更：AN7581/AN7583 的 I2C 节点改用 `airoha,an7581-i2c`，
+  补齐 AN7581 USB PHY binding；Airoha 镜像改用 `libdeflate-gzip` 压缩内核。
+  W1700K、XR1710G、XG-040G-MD/MF 等产品定义随上游切换，本地设备表与
+  HG5582A、XG-140G-MD/TF/MF 改动保持不变。
+- 内核补丁栈适配 6.18.67：
+  - 重新解包 6.18.67 并按构建顺序串行套用全部补丁，刷新 50 个存在
+    offset/fuzz 的补丁（只更新 hunk 行号、上下文与 `index` 行）；除下面
+    403/650 恢复的两行外，刷新前后的最终内核树一致。
+  - 修正 13 个补丁的 diffstat 头与正文不一致；`--strict` 下 821 个补丁
+    0 offset、0 fuzz、0 hunk 丢失、0 diffstat 错误。
+  - `403-nvmem-airoha-add-an7583-efuse.patch`：新文件 hunk 头少计 1 行，
+    `patch(1)` 一直静默丢弃末尾的 `MODULE_LICENSE("GPL")`；已修正并恢复。
+  - `650-netfilter-add-xt_FLOWOFFLOAD-target.patch`：同类问题丢弃了
+    `module_exit(xt_flowoffload_tg_exit)`，导致模块无法正常卸载；已恢复。
+  - `629` 的上下文计数、`202-29` 的 hunk 边界按新基线整理；`310-09`
+    保留 git format-patch 的 `-- ` 尾注。
+  - `743` RTL8261N SerDes 竞态保护继续保留（`READ_ONCE`/`WRITE_ONCE`
+    发布顺序与每次寄存器访问前的 disable 检查），仅跟随 6.18.67 行号。
+    上游 6.18.67 仍是裸 `disable_delayed_work()`，没有等价保护。
+- 校验：`scripts/check-patch-stack.sh airoha --strict`、
+  `scripts/check-airoha-critical.sh` 通过；feeds update/install 后
+  `scripts/check-seed-symbols.sh` 对 an7581/an7583/release 三个种子全部通过。
+- `make target/linux/compile` 在 6.18.67 上编译通过；本次未重新生成
+  完整固件镜像，发布前仍需完整构建。
+
 ## 2026-12-10
 
 ### 华为 OLT 兼容

@@ -5,5 +5,5 @@
 #
 # 用法：scripts/sync-vendors.sh 会读取这里的值，打印各来源相对基线的增量。
 # 合并完成后，把对应行更新为新 tip。
-upstream=aea2f22457dddef7af401bf81397af40d66d53fa
+upstream=78eb1c4aeb24ef3f48676a682255beb7fa31bc8b
 pbs05=f6977f2947eb355b106470354feae3d14868fbdd
