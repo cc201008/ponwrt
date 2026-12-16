@@ -8,12 +8,8 @@ FM25S01A, FM25S02A, FM25S01, FM25G02B
 Change-Id: I7e0ceec39c57dc591d77a4ebde599ad326cf25b7
 Signed-off-by: Jon Lin <jon.lin@rock-chips.com>
 ---
- drivers/mtd/nand/spi/Makefile |   2 +-
- drivers/mtd/nand/spi/core.c   |   1 +
- drivers/mtd/nand/spi/fmsh.c   | 213 ++++++++++++++++++++++++++++++++++
- include/linux/mtd/spinand.h   |   1 +
- 4 files changed, 216 insertions(+), 1 deletion(-)
- create mode 100644 drivers/mtd/nand/spi/fmsh.c
+ drivers/mtd/nand/spi/fmsh.c | 154 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 154 insertions(+), 0 deletions(-)
 
 --- a/drivers/mtd/nand/spi/fmsh.c
 +++ b/drivers/mtd/nand/spi/fmsh.c

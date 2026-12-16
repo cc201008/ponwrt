@@ -49,7 +49,7 @@ Assisted-by: Codex:gpt-5.6-sol
 Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
 ---
 diff --git a/drivers/net/ethernet/airoha/airoha_ppe.c b/drivers/net/ethernet/airoha/airoha_ppe.c
-index 75c45a3..144ba47 100644
+index cccd55b..c1b46cd 100644
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
 @@ -6,6 +6,7 @@
@@ -60,7 +60,7 @@ index 75c45a3..144ba47 100644
  #include <linux/ipv6.h>
  #include <linux/of_platform.h>
  #include <linux/platform_device.h>
-@@ -1213,75 +1214,245 @@ void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev)
+@@ -1018,75 +1019,245 @@ void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev)
  }
  
  static int
@@ -330,7 +330,7 @@ index 75c45a3..144ba47 100644
  	spin_lock_bh(&ppe_lock);
  
  	hwe = airoha_ppe_foe_get_entry_locked(ppe, hash);
-@@ -1309,7 +1480,8 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
+@@ -1114,7 +1285,8 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
  			continue;
  		}
  
@@ -340,7 +340,7 @@ index 75c45a3..144ba47 100644
  			continue;
  
  		airoha_ppe_foe_commit_entry(ppe, &e->data, hash, rx_wlan);
-@@ -1319,6 +1491,8 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
+@@ -1124,6 +1296,8 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
  
  	if (commit_done)
  		goto unlock;
@@ -349,7 +349,7 @@ index 75c45a3..144ba47 100644
  
  l2_lookup:
  	airoha_ppe_foe_set_bridge_addrs(&br, eth_hdr(skb));
-@@ -1326,6 +1500,8 @@ l2_lookup:
+@@ -1131,6 +1305,8 @@ l2_lookup:
  				   airoha_l2_flow_table_params);
  	if (e)
  		airoha_ppe_foe_commit_subflow_entry(ppe, e, hash, rx_wlan);

@@ -53,7 +53,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	u32 flags;
  };
  
-@@ -454,6 +459,8 @@ static int mtk_pcie_startup_port(struct
+@@ -454,6 +459,8 @@ static int mtk_pcie_startup_port(struct mtk_gen3_pcie *pcie)
  {
  	struct resource_entry *entry;
  	struct pci_host_bridge *host = pci_host_bridge_from_priv(pcie);
@@ -62,7 +62,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	unsigned int table_index = 0;
  	int err;
  	u32 val;
-@@ -515,7 +522,7 @@ static int mtk_pcie_startup_port(struct
+@@ -515,7 +522,7 @@ static int mtk_pcie_startup_port(struct mtk_gen3_pcie *pcie)
  	/* Check if the link is up or not */
  	err = readl_poll_timeout(pcie->base + PCIE_LINK_STATUS_REG, val,
  				 !!(val & PCIE_PORT_LINKUP), 20,
@@ -71,7 +71,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	if (err) {
  		const char *ltssm_state;
  		int ltssm_index;
-@@ -971,9 +978,10 @@ static int mtk_pcie_en7581_power_up(stru
+@@ -971,9 +978,10 @@ static int mtk_pcie_en7581_power_up(struct mtk_gen3_pcie *pcie)
  {
  	struct pci_host_bridge *host = pci_host_bridge_from_priv(pcie);
  	unsigned int num_lanes = max(1, pcie->num_lanes);
@@ -83,7 +83,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	u32 val, args[2], size;
  	resource_size_t addr;
  	int i, err;
-@@ -981,18 +989,29 @@ static int mtk_pcie_en7581_power_up(stru
+@@ -981,18 +989,29 @@ static int mtk_pcie_en7581_power_up(struct mtk_gen3_pcie *pcie)
  	if (num_lanes > 2)
  		return dev_err_probe(dev, -EINVAL, "unsupported num-lanes, maximum 2 lanes supported\n");
  
@@ -118,7 +118,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  
  	/* Wait for the time needed to complete the reset lines assert. */
  	msleep(PCIE_EN7581_RESET_TIME_MS);
-@@ -1005,12 +1024,16 @@ static int mtk_pcie_en7581_power_up(stru
+@@ -1005,12 +1024,16 @@ static int mtk_pcie_en7581_power_up(struct mtk_gen3_pcie *pcie)
  							   "mediatek,pbus-csr",
  							   ARRAY_SIZE(args),
  							   args);
@@ -139,7 +139,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  
  	addr = entry->res->start - entry->offset;
  	regmap_write(pbus_regmap, args[0], lower_32_bits(addr));
-@@ -1023,7 +1046,6 @@ static int mtk_pcie_en7581_power_up(stru
+@@ -1023,7 +1046,6 @@ static int mtk_pcie_en7581_power_up(struct mtk_gen3_pcie *pcie)
  		return err;
  	}
  
@@ -147,7 +147,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	err = reset_control_bulk_assert(MAX_NUM_PERSTOUT_RESETS,
  					pcie->perstout_resets);
  	if (err) {
-@@ -1043,7 +1065,7 @@ static int mtk_pcie_en7581_power_up(stru
+@@ -1043,7 +1065,7 @@ static int mtk_pcie_en7581_power_up(struct mtk_gen3_pcie *pcie)
  	err = phy_init(pcie->phy);
  	if (err) {
  		dev_err(dev, "failed to initialize PHY\n");
@@ -156,7 +156,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	}
  
  	err = phy_power_on(pcie->phy);
-@@ -1094,33 +1116,48 @@ static int mtk_pcie_en7581_power_up(stru
+@@ -1094,33 +1116,48 @@ static int mtk_pcie_en7581_power_up(struct mtk_gen3_pcie *pcie)
  
  		mtk_pcie_configure_link_speed(pcie, base);
  
@@ -228,7 +228,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  
  	return err;
  }
-@@ -1326,6 +1366,20 @@ static void mtk_pcie_remove(struct platf
+@@ -1326,6 +1366,20 @@ static void mtk_pcie_remove(struct platform_device *pdev)
  	mtk_pcie_power_down(pcie);
  }
  
@@ -249,7 +249,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  static void mtk_pcie_irq_save(struct mtk_gen3_pcie *pcie)
  {
  	int i;
-@@ -1455,6 +1509,7 @@ static const struct mtk_gen3_pcie_pdata
+@@ -1455,6 +1509,7 @@ static const struct mtk_gen3_pcie_pdata mtk_pcie_soc_en7581 = {
  		.id[2] = "phy-lane2",
  		.num_resets = 3,
  	},
@@ -257,7 +257,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	.flags = SKIP_PCIE_RSTB,
  };
  
-@@ -1469,6 +1524,7 @@ MODULE_DEVICE_TABLE(of, mtk_pcie_of_matc
+@@ -1479,6 +1534,7 @@ MODULE_DEVICE_TABLE(of, mtk_pcie_of_match);
  static struct platform_driver mtk_pcie_driver = {
  	.probe = mtk_pcie_probe,
  	.remove = mtk_pcie_remove,

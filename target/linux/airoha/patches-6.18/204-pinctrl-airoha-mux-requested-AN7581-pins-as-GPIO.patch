@@ -62,7 +62,7 @@ Assisted-by: Codex:GPT-5.6-sol
  int airoha_pinctrl_probe(struct platform_device *pdev);
 --- a/drivers/pinctrl/airoha/pinctrl-airoha.c
 +++ b/drivers/pinctrl/airoha/pinctrl-airoha.c
-@@ -116,6 +116,53 @@ static int airoha_convert_pin_to_reg_off
+@@ -116,6 +116,53 @@ static int airoha_convert_pin_to_reg_offset(struct pinctrl_dev *pctrl_dev,
  	return pin - range->pin_base;
  }
  
@@ -116,7 +116,7 @@ Assisted-by: Codex:GPT-5.6-sol
  /* gpio callbacks */
  static int airoha_gpio_set(struct gpio_chip *chip, unsigned int gpio,
  			   int value)
-@@ -426,6 +473,16 @@ static int airoha_pinmux_set_mux(struct
+@@ -427,6 +474,16 @@ static int airoha_pinmux_set_mux(struct pinctrl_dev *pctrl_dev,
  				break;
  			}
  		}
@@ -133,7 +133,7 @@ Assisted-by: Codex:GPT-5.6-sol
  		return 0;
  	}
  
-@@ -450,6 +507,7 @@ static const struct pinmux_ops airoha_pm
+@@ -451,6 +508,7 @@ static const struct pinmux_ops airoha_pmxops = {
  	.get_functions_count = pinmux_generic_get_function_count,
  	.get_function_name = pinmux_generic_get_function_name,
  	.get_function_groups = pinmux_generic_get_function_groups,
@@ -152,7 +152,7 @@ Assisted-by: Codex:GPT-5.6-sol
  /* LED MAP */
  #define REG_LAN_LED0_MAPPING			0x027c
  #define REG_LAN_LED1_MAPPING			0x0280
-@@ -1473,6 +1475,21 @@ static const struct airoha_pinctrl_hwini
+@@ -1492,6 +1494,21 @@ static const struct airoha_pinctrl_hwinit_regs hwinit_regs[] = {
  	{ REG_GPIO_PON_MODE, 0 },
  	{ REG_NPU_UART_EN, 0 },
  	{ REG_FORCE_GPIO_EN, 0 },
@@ -174,7 +174,7 @@ Assisted-by: Codex:GPT-5.6-sol
  };
  
  static const struct airoha_pinctrl_match_data pinctrl_match_data = {
-@@ -1487,6 +1504,8 @@ static const struct airoha_pinctrl_match
+@@ -1506,6 +1523,8 @@ static const struct airoha_pinctrl_match_data pinctrl_match_data = {
  	.num_funcs = ARRAY_SIZE(pinctrl_funcs),
  	.hwinit_regs = hwinit_regs,
  	.num_hwinit_regs = ARRAY_SIZE(hwinit_regs),

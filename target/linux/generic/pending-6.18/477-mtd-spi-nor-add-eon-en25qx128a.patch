@@ -6,8 +6,8 @@ support SFDP parsing.
 
 Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
 ---
- drivers/mtd/spi-nor/spi-nor.c | 1 +
- 1 file changed, 1 insertion(+)
+ drivers/mtd/spi-nor/eon.c | 4 ++++
+ 1 file changed, 4 insertions(+), 0 deletions(-)
 
 --- a/drivers/mtd/spi-nor/eon.c
 +++ b/drivers/mtd/spi-nor/eon.c

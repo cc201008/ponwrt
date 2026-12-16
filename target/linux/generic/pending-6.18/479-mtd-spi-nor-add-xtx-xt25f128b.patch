@@ -26,8 +26,12 @@ versions of the device.
 Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 Signed-off-by: Felix Fietkau <nbd@nbd.name>
 ---
- drivers/mtd/spi-nor/spi-nor.c | 4 ++++
- 1 file changed, 4 insertions(+)
+ drivers/mtd/spi-nor/Makefile |  1 +
+ drivers/mtd/spi-nor/xtx.c    | 20 ++++++++++++++++++++
+ drivers/mtd/spi-nor/core.c   |  1 +
+ drivers/mtd/spi-nor/core.h   |  1 +
+ 4 files changed, 23 insertions(+), 0 deletions(-)
+ create mode 100644 drivers/mtd/spi-nor/xtx.c
 
 --- a/drivers/mtd/spi-nor/Makefile
 +++ b/drivers/mtd/spi-nor/Makefile

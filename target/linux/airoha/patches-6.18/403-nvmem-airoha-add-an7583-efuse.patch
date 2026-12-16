@@ -9,7 +9,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 ---
 --- a/drivers/nvmem/Kconfig
 +++ b/drivers/nvmem/Kconfig
-@@ -40,6 +40,17 @@
+@@ -53,6 +53,17 @@ config NVMEM_AN8855_EFUSE
  	  This driver can also be built as a module. If so, the module will
  	  be called nvmem-an8855-efuse.
  
@@ -29,8 +29,8 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	depends on ARCH_APPLE || COMPILE_TEST
 --- a/drivers/nvmem/Makefile
 +++ b/drivers/nvmem/Makefile
-@@ -12,6 +12,8 @@
- # Devices
+@@ -14,6 +14,8 @@ obj-$(CONFIG_NVMEM_AIROHA_SMC_EFUSES)	+= nvmem-airoha-smc-efuses.o
+ nvmem-airoha-smc-efuses-y 		:= airoha-smc-efuses.o
  obj-$(CONFIG_NVMEM_AN8855_EFUSE)	+= nvmem-an8855-efuse.o
  nvmem-an8855-efuse-y 			:= an8855-efuse.o
 +obj-$(CONFIG_NVMEM_AIROHA_EFUSE)	+= nvmem-airoha-efuse.o
@@ -40,9 +40,10 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  obj-$(CONFIG_NVMEM_APPLE_SPMI)		+= apple_nvmem_spmi.o
 diff --git a/drivers/nvmem/airoha-efuse.c b/drivers/nvmem/airoha-efuse.c
 new file mode 100644
+index 0000000..00de41f
 --- /dev/null
 +++ b/drivers/nvmem/airoha-efuse.c
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,93 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/* Airoha AN7583 eFuse driver */
 +

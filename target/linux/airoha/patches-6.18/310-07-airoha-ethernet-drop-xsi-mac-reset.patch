@@ -9,9 +9,8 @@ should be handled in the dedicated driver.
 
 Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
 ---
- drivers/net/ethernet/airoha/airoha_eth.c | 9 ++++-----
- drivers/net/ethernet/airoha/airoha_eth.h | 2 +-
- 2 files changed, 5 insertions(+), 6 deletions(-)
+ drivers/net/ethernet/airoha/airoha_eth.c | 2 --
+ 1 file changed, 0 insertions(+), 2 deletions(-)
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c

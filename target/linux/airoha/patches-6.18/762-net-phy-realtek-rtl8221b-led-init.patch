@@ -9,7 +9,7 @@ Signed-off-by: qwe666 <64239822+qwe-qaq@users.noreply.github.com>
 
 --- a/drivers/net/phy/realtek/realtek_main.c
 +++ b/drivers/net/phy/realtek/realtek_main.c
-@@ -2040,9 +2040,44 @@
+@@ -2044,9 +2044,44 @@ static int rtl822x_config_init(struct phy_device *phydev)
  	return rtl822x_set_serdes_option_mode(phydev, true);
  }
  

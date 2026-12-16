@@ -8,10 +8,10 @@ initialization required by the parallel data path.
 Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 
 diff --git a/drivers/mtd/nand/raw/Kconfig b/drivers/mtd/nand/raw/Kconfig
-index 7408f34..e34f942 100644
+index 2aba02e..550112e 100644
 --- a/drivers/mtd/nand/raw/Kconfig
 +++ b/drivers/mtd/nand/raw/Kconfig
-@@ -314,7 +314,7 @@ config MTD_NAND_QCOM
+@@ -315,7 +315,7 @@ config MTD_NAND_QCOM
  config MTD_NAND_MTK
  	tristate "MTK NAND controller"
  	depends on MTD_NAND_ECC_MEDIATEK
@@ -21,7 +21,7 @@ index 7408f34..e34f942 100644
  	help
  	  Enables support for NAND controller on MTK SoCs.
 diff --git a/drivers/mtd/nand/raw/mtk_nand.c b/drivers/mtd/nand/raw/mtk_nand.c
-index 21c7e11..45d5f28 100644
+index 21c7e11..ca915e6 100644
 --- a/drivers/mtd/nand/raw/mtk_nand.c
 +++ b/drivers/mtd/nand/raw/mtk_nand.c
 @@ -23,9 +23,16 @@

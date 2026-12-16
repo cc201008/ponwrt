@@ -3,8 +3,8 @@ Subject: kernel/mtd: add support for EON EN25Q128
 
 Signed-off-by: Piotr Dymacz <pepe2k@gmail.com>
 ---
- drivers/mtd/spi-nor/spi-nor.c | 1 +
- 1 file changed, 1 insertion(+)
+ drivers/mtd/spi-nor/eon.c | 5 +++++
+ 1 file changed, 5 insertions(+), 0 deletions(-)
 
 --- a/drivers/mtd/spi-nor/eon.c
 +++ b/drivers/mtd/spi-nor/eon.c

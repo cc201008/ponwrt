@@ -11,7 +11,9 @@ to reprogram PPE_BIND_RATE on every PPE instance.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-@@ -223,8 +223,76 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_config);
+@@ -210,11 +210,79 @@ static int airoha_ppe_debugfs_config_show(struct seq_file *m, void *private)
+ }
+ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_config);
  
 +static int airoha_ppe_debugfs_bind_rate_show(struct seq_file *m, void *private)
 +{
@@ -88,3 +90,4 @@ to reprogram PPE_BIND_RATE on every PPE instance.
 +			    &airoha_ppe_debugfs_bind_rate_fops);
  	debugfs_create_file("entries", 0444, ppe->debugfs_dir, ppe,
  			    &airoha_ppe_debugfs_foe_all_fops);
+ 	debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,

@@ -6,8 +6,8 @@ starting with 4D 54.
 
 Signed-off-by: Rafał Miłecki <zajec5@gmail.com>
 ---
- drivers/mtd/bcm47xxpart.c | 10 ++++++++++
- 1 file changed, 10 insertions(+)
+ drivers/mtd/parsers/bcm47xxpart.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+), 0 deletions(-)
 
 --- a/drivers/mtd/parsers/bcm47xxpart.c
 +++ b/drivers/mtd/parsers/bcm47xxpart.c

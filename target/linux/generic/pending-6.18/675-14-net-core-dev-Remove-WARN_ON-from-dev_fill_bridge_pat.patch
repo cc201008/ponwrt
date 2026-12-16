@@ -19,7 +19,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
 
 --- a/net/core/dev.c
 +++ b/net/core/dev.c
-@@ -802,7 +802,7 @@ int dev_fill_bridge_path(struct net_devi
+@@ -808,7 +808,7 @@ int dev_fill_bridge_path(struct net_device_path_ctx *ctx,
  	if (br_dev->netdev_ops->ndo_fill_forward_path(ctx, path) < 0)
  		return -1;
  

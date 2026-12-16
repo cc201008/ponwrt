@@ -5,8 +5,8 @@ Subject: [PATCH] mtd: spi-nor: add support for Gigadevice GD25D05
 
 Signed-off-by: Koen Vandeputte <koen.vandeputte@ncentric.com>
 ---
- drivers/mtd/spi-nor/spi-nor.c | 5 +++++
- 1 file changed, 5 insertions(+)
+ drivers/mtd/spi-nor/gigadevice.c | 6 ++++++
+ 1 file changed, 6 insertions(+), 0 deletions(-)
 
 --- a/drivers/mtd/spi-nor/gigadevice.c
 +++ b/drivers/mtd/spi-nor/gigadevice.c

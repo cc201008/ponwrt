@@ -8,11 +8,9 @@ Subject: [PATCH 13/13] net: airoha: Rework MTU configuration
 
 Signed-off-by: Lorenzo Bianconi <lorenzo@kernel.org>
 ---
- drivers/net/ethernet/airoha/airoha_eth.c  | 85 +++++++++++------------
- drivers/net/ethernet/airoha/airoha_eth.h  |  1 +
- drivers/net/ethernet/airoha/airoha_ppe.c  |  8 +--
- drivers/net/ethernet/airoha/airoha_regs.h |  9 ++-
- 4 files changed, 49 insertions(+), 54 deletions(-)
+ drivers/net/ethernet/airoha/airoha_eth.c | 2 +-
+ drivers/net/ethernet/airoha/airoha_ppe.c | 7 +++++++
+ 2 files changed, 8 insertions(+), 1 deletion(-)
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c

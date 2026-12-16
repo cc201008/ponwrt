@@ -11,7 +11,7 @@ Transport OMCI and OAM through dedicated control netdevs while the Ethernet driv
 Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 ---
 diff --git a/drivers/net/ethernet/airoha/airoha_eth.c b/drivers/net/ethernet/airoha/airoha_eth.c
-index 120bda8..e69746a 100644
+index c477564..e067604 100644
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
 @@ -3,10 +3,12 @@
@@ -27,16 +27,16 @@ index 120bda8..e69746a 100644
  #include <linux/tcp.h>
  #include <linux/pcs/pcs.h>
  #include <linux/u64_stats_sync.h>
-@@ -35,6 +37,8 @@ static phys_addr_t airoha_pon_qdma_wan_buffer_base;
- static phys_addr_t airoha_pon_ppe_buffer_base;
- #endif
+@@ -20,6 +22,8 @@
+ #include "airoha_regs.h"
+ #include "airoha_eth.h"
  
 +static const struct net_device_ops airoha_netdev_ops;
 +
  u32 airoha_rr(void __iomem *base, u32 offset)
  {
  	return readl(base + offset);
-@@ -897,6 +901,90 @@ static int airoha_qdma_lro_rx_skb(struct airoha_queue *q,
+@@ -880,6 +884,90 @@ static int airoha_qdma_lro_rx_skb(struct airoha_queue *q,
  	return 0;
  }
  
@@ -127,7 +127,7 @@ index 120bda8..e69746a 100644
  static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
  {
  	enum dma_data_direction dir = page_pool_get_dma_dir(q->page_pool);
-@@ -906,9 +994,10 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+@@ -889,9 +977,10 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
  	while (done < budget) {
  		struct airoha_queue_entry *e = &q->entry[q->tail];
  		struct airoha_qdma_desc *desc = &q->desc[q->tail];
@@ -140,7 +140,7 @@ index 120bda8..e69746a 100644
  		int data_len, len;
  		struct page *page;
  
-@@ -934,8 +1023,49 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+@@ -917,8 +1006,49 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
  		if (IS_ERR(dev))
  			goto free_frag;
  
@@ -190,7 +190,7 @@ index 120bda8..e69746a 100644
  
  		if (!q->skb) { /* first buffer */
  			q->skb = napi_build_skb(e->buf - AIROHA_RX_HEADROOM,
-@@ -1001,10 +1131,19 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+@@ -984,10 +1114,19 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
  					     false);
  
  		done++;
@@ -210,7 +210,7 @@ index 120bda8..e69746a 100644
  		if (q->skb) {
  			dev_kfree_skb(q->skb);
  			q->skb = NULL;
-@@ -1200,6 +1339,20 @@ static void airoha_qdma_wake_netdev_txqs(struct airoha_queue *q)
+@@ -1183,6 +1322,20 @@ static void airoha_qdma_wake_netdev_txqs(struct airoha_queue *q)
  
  				netif_wake_subqueue(netdev, j);
  			}
@@ -231,7 +231,7 @@ index 120bda8..e69746a 100644
  		}
  	}
  	q->txq_stopped = false;
-@@ -1294,15 +1447,29 @@ static int airoha_qdma_tx_napi_poll(struct napi_struct *napi, int budget)
+@@ -1277,15 +1430,29 @@ static int airoha_qdma_tx_napi_poll(struct napi_struct *napi, int budget)
  		q->queued--;
  
  		if (skb) {
@@ -264,7 +264,7 @@ index 120bda8..e69746a 100644
  
  			dev_kfree_skb_any(skb);
  		}
-@@ -2386,15 +2553,30 @@ static int airoha_dev_open(struct net_device *netdev)
+@@ -2201,15 +2368,30 @@ static int airoha_dev_open(struct net_device *netdev)
  		return -EBUSY;
  	}
  
@@ -301,7 +301,7 @@ index 120bda8..e69746a 100644
  	err = airoha_set_vip_for_gdm_port(dev, true);
  	if (err)
  		return err;
-@@ -2419,7 +2601,35 @@ static int airoha_dev_open(struct net_device *netdev)
+@@ -2234,7 +2416,35 @@ static int airoha_dev_open(struct net_device *netdev)
  	if (netdev->features & NETIF_F_LRO)
  		airoha_dev_lro_enable(dev);
  
@@ -337,7 +337,7 @@ index 120bda8..e69746a 100644
  }
  
  static int airoha_dev_stop(struct net_device *netdev)
-@@ -2428,6 +2638,9 @@ static int airoha_dev_stop(struct net_device *netdev)
+@@ -2243,6 +2453,9 @@ static int airoha_dev_stop(struct net_device *netdev)
  	struct airoha_gdm_port *port = dev->port;
  
  	netif_tx_disable(netdev);
@@ -347,7 +347,7 @@ index 120bda8..e69746a 100644
  	airoha_set_vip_for_gdm_port(dev, false);
  
  	if (--port->users)
-@@ -2440,8 +2653,10 @@ static int airoha_dev_stop(struct net_device *netdev)
+@@ -2255,8 +2468,10 @@ static int airoha_dev_stop(struct net_device *netdev)
  	if (netdev->features & NETIF_F_LRO)
  		airoha_dev_lro_disable(dev);
  
@@ -360,7 +360,7 @@ index 120bda8..e69746a 100644
  
  	return 0;
  }
-@@ -2804,11 +3019,66 @@ static int airoha_dev_set_features(struct net_device *netdev,
+@@ -2619,11 +2834,66 @@ static int airoha_dev_set_features(struct net_device *netdev,
  	return 0;
  }
  
@@ -431,7 +431,7 @@ index 120bda8..e69746a 100644
  	struct airoha_queue_entry *e;
  	struct airoha_qdma *qdma;
  	struct netdev_queue *txq;
-@@ -2817,25 +3087,69 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
+@@ -2632,25 +2902,69 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
  	dma_addr_t addr;
  	int i = 0, qid;
  	u16 index;
@@ -511,7 +511,7 @@ index 120bda8..e69746a 100644
  		if (skb_cow_head(skb, 0))
  			goto error;
  
-@@ -2849,9 +3163,26 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
+@@ -2664,9 +2978,26 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
  	}
  
  	fport = airoha_get_fe_port(dev);
@@ -539,7 +539,7 @@ index 120bda8..e69746a 100644
  
  	q = &qdma->q_tx[qid];
  	if (WARN_ON_ONCE(!q->ndesc))
-@@ -2862,11 +3193,15 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
+@@ -2677,11 +3008,15 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
  	if (q->flushing)
  		goto error_unlock;
  
@@ -556,7 +556,7 @@ index 120bda8..e69746a 100644
  		netif_tx_stop_queue(txq);
  		q->txq_stopped = true;
  		spin_unlock_bh(&q->lock);
-@@ -2878,9 +3213,8 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
+@@ -2693,9 +3028,8 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
  	e = list_first_entry(&q->tx_list, struct airoha_queue_entry,
  			     list);
  	len = skb_headlen(skb);
@@ -568,7 +568,7 @@ index 120bda8..e69746a 100644
  		goto error_unlock;
  
  	e->dma_type = AIROHA_DMA_MAP_SINGLE;
-@@ -2915,14 +3249,27 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
+@@ -2730,14 +3064,27 @@ static netdev_tx_t airoha_dev_xmit(struct sk_buff *skb,
  			break;
  
  		len = skb_frag_size(frag);
@@ -598,7 +598,7 @@ index 120bda8..e69746a 100644
  
  	skb_tx_timestamp(skb);
  	netdev_tx_sent_queue(txq, skb->len);
-@@ -2948,13 +3295,64 @@ error_unmap:
+@@ -2763,13 +3110,64 @@ error_unmap:
  error_unlock:
  	spin_unlock_bh(&q->lock);
  error:
@@ -664,7 +664,7 @@ index 120bda8..e69746a 100644
  static void airoha_ethtool_get_drvinfo(struct net_device *netdev,
  				       struct ethtool_drvinfo *info)
  {
-@@ -3031,6 +3429,9 @@ airoha_ethtool_get_link_ksettings(struct net_device *netdev,
+@@ -2846,6 +3244,9 @@ airoha_ethtool_get_link_ksettings(struct net_device *netdev,
  {
  	struct airoha_gdm_dev *dev = netdev_priv(netdev);
  
@@ -674,7 +674,7 @@ index 120bda8..e69746a 100644
  	return phylink_ethtool_ksettings_get(dev->phylink, cmd);
  }
  
-@@ -3040,6 +3441,9 @@ airoha_ethtool_set_link_ksettings(struct net_device *netdev,
+@@ -2855,6 +3256,9 @@ airoha_ethtool_set_link_ksettings(struct net_device *netdev,
  {
  	struct airoha_gdm_dev *dev = netdev_priv(netdev);
  
@@ -684,7 +684,7 @@ index 120bda8..e69746a 100644
  	return phylink_ethtool_ksettings_set(dev->phylink, cmd);
  }
  
-@@ -3906,6 +4310,209 @@ static const struct net_device_ops airoha_netdev_ops = {
+@@ -3721,6 +4125,209 @@ static const struct net_device_ops airoha_netdev_ops = {
  	.ndo_setup_tc		= airoha_dev_tc_setup,
  };
  
@@ -894,7 +894,7 @@ index 120bda8..e69746a 100644
  static const struct ethtool_ops airoha_ethtool_ops = {
  	.get_drvinfo		= airoha_ethtool_get_drvinfo,
  	.get_eth_mac_stats      = airoha_ethtool_get_mac_stats,
-@@ -4177,9 +4784,22 @@ static int airoha_alloc_gdm_device(struct airoha_eth *eth,
+@@ -3992,9 +4599,22 @@ static int airoha_alloc_gdm_device(struct airoha_eth *eth,
  	dev->port = port;
  	dev->eth = eth;
  	dev->nbq = nbq;
@@ -918,7 +918,7 @@ index 120bda8..e69746a 100644
  }
  
  static int airoha_alloc_gdm_port(struct airoha_eth *eth,
-@@ -4478,7 +5098,8 @@ static void airoha_remove(struct platform_device *pdev)
+@@ -4266,7 +4886,8 @@ static void airoha_remove(struct platform_device *pdev)
  
  			netdev = netdev_from_priv(dev);
  			unregister_netdev(netdev);
@@ -929,7 +929,7 @@ index 120bda8..e69746a 100644
  		}
  		airoha_metadata_dst_free(port);
 diff --git a/drivers/net/ethernet/airoha/airoha_eth.h b/drivers/net/ethernet/airoha/airoha_eth.h
-index 9fd6aa8..4003853 100644
+index f8a15a6..83de7e2 100644
 --- a/drivers/net/ethernet/airoha/airoha_eth.h
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
 @@ -7,6 +7,7 @@

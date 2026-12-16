@@ -11,10 +11,10 @@ interrupt and polling paths the same page-completion condition.
 Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 
 diff --git a/drivers/mtd/nand/Kconfig b/drivers/mtd/nand/Kconfig
-index 1e57c8de8..771359868 100644
+index c2022da..fbda694 100644
 --- a/drivers/mtd/nand/Kconfig
 +++ b/drivers/mtd/nand/Kconfig
-@@ -56,7 +56,7 @@ config MTD_NAND_ECC_MXIC
+@@ -60,7 +60,7 @@ config MTD_NAND_ECC_MXIC
  config MTD_NAND_ECC_MEDIATEK
  	tristate "Mediatek hardware ECC engine"
  	depends on HAS_IOMEM
@@ -24,7 +24,7 @@ index 1e57c8de8..771359868 100644
  	help
  	  This enables support for the hardware ECC engine from Mediatek.
 diff --git a/drivers/mtd/nand/ecc-mtk.c b/drivers/mtd/nand/ecc-mtk.c
-index 96703f0a4..19cb9ae52 100644
+index 96703f0..17602cb 100644
 --- a/drivers/mtd/nand/ecc-mtk.c
 +++ b/drivers/mtd/nand/ecc-mtk.c
 @@ -53,6 +53,7 @@ struct mtk_ecc_caps {

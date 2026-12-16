@@ -6,7 +6,7 @@ Subject: add patch for including unpartitioned space in the rootfs partition for
 lede-commit: 394918851f84e4d00fa16eb900e7700e95091f00
 Signed-off-by: Felix Fietkau <nbd@nbd.name>
 ---
- drivers/mtd/redboot.c | 19 +++++++++++++------
+ drivers/mtd/parsers/redboot.c | 19 +++++++++++++------
  1 file changed, 13 insertions(+), 6 deletions(-)
 
 --- a/drivers/mtd/parsers/redboot.c

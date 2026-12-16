@@ -32,7 +32,7 @@ Assisted-by: Codex:GPT-5.6-sol
 Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
 --- a/drivers/net/phy/realtek/phy_patch_rtl826x.c
 +++ b/drivers/net/phy/realtek/phy_patch_rtl826x.c
-@@ -230,7 +230,7 @@
+@@ -230,7 +230,7 @@ static int rtl826x_phy_patch_db_init(struct phy_device *phydev, const char *fw_n
  	struct rtlgen_phy_patch_db *patch_db;
  	struct rtlgen_hwpatch *patches;
  	const struct firmware *fw;
@@ -41,7 +41,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	int ret;
  
  	ret = request_firmware_direct(&fw, fw_name, dev);
-@@ -253,17 +253,43 @@
+@@ -253,17 +253,43 @@ static int rtl826x_phy_patch_db_init(struct phy_device *phydev, const char *fw_n
  
  	patches = (struct rtlgen_hwpatch *)fw->data;
  	count = fw->size / sizeof(*patches);
@@ -99,7 +99,7 @@ Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
  	bool sds_work_disabled;
 --- a/drivers/net/phy/realtek/realtek_main.c
 +++ b/drivers/net/phy/realtek/realtek_main.c
-@@ -3233,6 +3233,8 @@
+@@ -3379,6 +3379,8 @@ static int rtl826x_probe(struct phy_device *phydev)
  		return -ENOMEM;
  
  	priv->enable_pma_low_power = device_property_read_bool(dev, "realtek,enable-pma-low-power");

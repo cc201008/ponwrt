@@ -52,7 +52,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  #include <linux/netfilter/nf_tables.h>
  #include <net/netfilter/nf_tables.h>
  
-@@ -143,7 +144,8 @@ static void br_skb_cb_restore(struct sk_
+@@ -147,7 +148,8 @@ static void br_skb_cb_restore(struct sk_buff *skb,
  }
  
  static unsigned int nf_ct_br_defrag4(struct sk_buff *skb,
@@ -62,7 +62,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  {
  	u16 zone_id = NF_CT_DEFAULT_ZONE_ID;
  	enum ip_conntrack_info ctinfo;
-@@ -154,6 +156,9 @@ static unsigned int nf_ct_br_defrag4(str
+@@ -158,6 +160,9 @@ static unsigned int nf_ct_br_defrag4(struct sk_buff *skb,
  	if (!ip_is_fragment(ip_hdr(skb)))
  		return NF_ACCEPT;
  
@@ -72,7 +72,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  	ct = nf_ct_get(skb, &ctinfo);
  	if (ct)
  		zone_id = nf_ct_zone_id(nf_ct_zone(ct), CTINFO2DIR(ctinfo));
-@@ -166,6 +171,8 @@ static unsigned int nf_ct_br_defrag4(str
+@@ -170,6 +175,8 @@ static unsigned int nf_ct_br_defrag4(struct sk_buff *skb,
  	if (!err) {
  		br_skb_cb_restore(skb, &cb, IPCB(skb)->frag_max_size);
  		skb->ignore_df = 1;
@@ -81,7 +81,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  		return NF_ACCEPT;
  	}
  
-@@ -173,7 +180,8 @@ static unsigned int nf_ct_br_defrag4(str
+@@ -177,7 +184,8 @@ static unsigned int nf_ct_br_defrag4(struct sk_buff *skb,
  }
  
  static unsigned int nf_ct_br_defrag6(struct sk_buff *skb,
@@ -91,7 +91,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  {
  #if IS_ENABLED(CONFIG_NF_DEFRAG_IPV6)
  	u16 zone_id = NF_CT_DEFAULT_ZONE_ID;
-@@ -182,6 +190,9 @@ static unsigned int nf_ct_br_defrag6(str
+@@ -186,6 +194,9 @@ static unsigned int nf_ct_br_defrag6(struct sk_buff *skb,
  	const struct nf_conn *ct;
  	int err;
  
@@ -101,7 +101,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  	ct = nf_ct_get(skb, &ctinfo);
  	if (ct)
  		zone_id = nf_ct_zone_id(nf_ct_zone(ct), CTINFO2DIR(ctinfo));
-@@ -195,7 +206,12 @@ static unsigned int nf_ct_br_defrag6(str
+@@ -199,7 +210,12 @@ static unsigned int nf_ct_br_defrag6(struct sk_buff *skb,
  		return NF_STOLEN;
  
  	br_skb_cb_restore(skb, &cb, IP6CB(skb)->frag_max_size);
@@ -115,7 +115,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  #else
  	return NF_ACCEPT;
  #endif
-@@ -237,59 +253,140 @@ static int nf_ct_br_ipv6_check(const str
+@@ -241,59 +257,140 @@ static int nf_ct_br_ipv6_check(const struct sk_buff *skb)
  	return 0;
  }
  
@@ -265,17 +265,17 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
 -		return ret;
 +	if (ret == NF_ACCEPT)
 +		ret = nf_conntrack_in(skb, &bridge_state);
-+
+ 
+-	return nf_conntrack_in(skb, &bridge_state);
 +do_not_track:
 +	if (offset && ret == NF_ACCEPT)
 +		skb_reset_network_header(skb);
- 
--	return nf_conntrack_in(skb, &bridge_state);
++
 +	return ret;
  }
  
  static unsigned int nf_ct_bridge_in(void *priv, struct sk_buff *skb,
-@@ -342,12 +439,22 @@ nf_ct_bridge_refrag(struct sk_buff *skb,
+@@ -346,12 +443,22 @@ nf_ct_bridge_refrag(struct sk_buff *skb, const struct nf_hook_state *state,
  				  struct sk_buff *))
  {
  	struct nf_bridge_frag_data data;
@@ -299,7 +299,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  	case htons(ETH_P_IP):
  		nf_br_ip_fragment(state->net, state->sk, skb, &data, output);
  		break;
-@@ -368,11 +475,49 @@ static int nf_ct_bridge_frag_restore(str
+@@ -372,11 +479,49 @@ static int nf_ct_bridge_frag_restore(struct sk_buff *skb,
  {
  	int err;
  
@@ -328,7 +328,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
 +		ph->hdr.sid  = data->pppoe_sid;
 +		ph->hdr.length = htons(skb->len + 2 - PPPOE_SES_HLEN);
 +		ph->proto = data->pppoe_proto;
-+	}
+ 	}
 +
 +	if (data->inner_vlan_present) {
 +		struct vlan_hdr *vhdr;
@@ -344,7 +344,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
 +		vhdr = (struct vlan_hdr *)(skb->data);
 +		vhdr->h_vlan_TCI = data->inner_vlan_tci;
 +		vhdr->h_vlan_encapsulated_proto = data->inner_vlan_proto;
- 	}
++	}
 +
 +	err = skb_cow_head(skb, ETH_HLEN);
 +	if (err)
@@ -353,7 +353,7 @@ Signed-off-by: Bohdan Chubuk <chbgdn@gmail.com>
  	if (data->vlan_present)
  		__vlan_hwaccel_put_tag(skb, data->vlan_proto, data->vlan_tci);
  	else if (skb_vlan_tag_present(skb))
-@@ -382,6 +527,10 @@ static int nf_ct_bridge_frag_restore(str
+@@ -386,6 +531,10 @@ static int nf_ct_bridge_frag_restore(struct sk_buff *skb,
  	skb_reset_mac_header(skb);
  
  	return 0;
