@@ -31,8 +31,31 @@ ImmortalWrt 上游合并不逐项展开，仅记录会影响本设备构建或�
 - 校验：`scripts/check-patch-stack.sh airoha --strict`、
   `scripts/check-airoha-critical.sh` 通过；feeds update/install 后
   `scripts/check-seed-symbols.sh` 对 an7581/an7583/release 三个种子全部通过。
-- `make target/linux/compile` 在 6.18.67 上编译通过；本次未重新生成
-  完整固件镜像，发布前仍需完整构建。
+- 合并后首次完整构建暴露的问题已修复：
+  - `package/kernel/mt76` 随上游升到 `2026-12-09~d51a5f8f`，本地 `0003`
+    补丁的 `mt7996/main.c` hunk 仍按旧实现（上游把 link 拆除逻辑移到
+    `mt76_wcid_cleanup()` 之后），prepare 阶段留下 `.rej`。按新实现重写
+    该 hunk（NPU 通知仍在 `msta_link->wcid.link_valid` 分支开头），并用
+    新源码重新生成全部 5 个本地补丁的正文，现在 0 offset / 0 fuzz 套用。
+  - 新增 `scripts/check-package-patches.sh`：按基线 diff 找出源码版本
+    变化的补丁包，从 `dl/` 解包干净源码并用与 `patch-kernel.sh` 相同的
+    参数回放补丁，检查 reject、hunk 计数、diffstat、offset/fuzz，不依赖
+    `build_dir`（缺归档时才回退 `make prepare`），补上“只查内核、不查
+    `package/`”的缺口。`--with-tools` 可覆盖 `tools/`。
+  - `.gitattributes` 不再对 `*.patch` 强制 LF：去掉 `text eol=lf` 并恢复
+    上游 CRLF 补丁（`tools/7z`、`package/kernel/aic8800`）的原始字节，
+    修复 `tools/7z` prepare 阶段 `different line endings` 失败。
+  - `package/network/config/netifd` 的本地补丁重新锚定 hunk 头（上游前移
+    378/380 行，内容不变）。
+  - `target/linux/airoha/image/{an7581,an7583}.mk` 本地设备定义里还有 11 处
+    `KERNEL := kernel-bin | gzip`，但上游 `215d0527ca treewide: use
+    libdeflate for gzip` 已删除 `Build/gzip`，`target/linux/install` 生成
+    镜像时报 `Missing Build/gzip`。已全部改为 `libdeflate-gzip`；
+    `scripts/check-airoha-critical.sh` 增加镜像配方 `Build/` 命令是否均已
+    定义的静态检查。
+- `make target/linux/compile` 在 6.18.67 上编译通过；完整构建 `make -j8`
+  通过，生成 `bin/targets/airoha/an7581/` 下全部设备镜像、manifest、
+  `profiles.json` 与软件包索引。
 
 ## 2026-12-10
 

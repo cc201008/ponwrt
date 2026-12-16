@@ -1,5 +1,8 @@
 * -text
-*.patch text eol=lf whitespace=-indent-with-non-tab,-space-before-tab,-tab-in-indent,-trailing-space
+# 补丁必须保持原始字节：上游个别补丁（tools/7z、package/kernel/aic8800）
+# 是针对 CRLF 源码生成的，强制 LF 会让它们在 prepare 阶段以
+# "different line endings" 失败。顶层 `* -text` 已保证不做行尾转换。
+*.patch whitespace=-indent-with-non-tab,-space-before-tab,-tab-in-indent,-trailing-space
 *.sh text eol=lf
 *.dts text eol=lf
 *.dts[io] text eol=lf

@@ -104,8 +104,18 @@ scripts/check-patch-stack.sh airoha --strict   # 补丁栈清理干净后作为 
 #     module_exit(xt_flowoffload_tg_exit)；只修正 diffstat 不够，必须同时
 #     校正 @@ -0,0 +1,N @@ 的 N。
 
-# 1b) 关键硬件功能断言（USB SerDes host mode、DTS usb0/phy、Kconfig、设备包）
+# 1b) 关键硬件功能断言（USB SerDes host mode、DTS usb0/phy、Kconfig、设备包、
+#     镜像配方引用的 Build/ 命令是否仍已定义）
 scripts/check-airoha-critical.sh
+
+# 1c) 包补丁是否还能套用（内核检查覆盖不到 package/）
+#     补丁只在 prepare 阶段才 apply。上游 bump 了某个包的 PKG_SOURCE_VERSION /
+#     PKG_VERSION 后，补丁文件没变、被补丁的源码变了，构建会以 .rej 失败。
+#     脚本按 diff 自动挑出“源码版本变了 + 带 patches/”的包，从 dl/ 解包干净
+#     源码并用与 patch-kernel.sh 相同的参数回放补丁，检查 reject、hunk 计数、
+#     diffstat、offset/fuzz；不依赖 build_dir（dl/ 缺归档时才回退 make prepare）。
+#     加 --with-tools 可把 tools/ 纳入范围，--strict 要求 0 offset / 0 fuzz。
+scripts/check-package-patches.sh aea2f224 78eb1c4a
 
 # 2) 种子符号是否还有效（每个种子跑一次 defconfig）
 ./scripts/feeds update -a && ./scripts/feeds install -a
@@ -128,6 +138,25 @@ feed 没挂上、包被移出主树时，符号会被 Kconfig **静默丢弃**�
 
 ## 已知的历史坑
 
+- **包补丁会被“只查内核”的校验漏掉**：2026-12-16 同步时上游把 mt76 升到
+  `2026-12-09~d51a5f8f`，`package/kernel/mt76/patches/0003` 的
+  `mt7996/main.c` hunk 仍按旧实现写，`make` 在 prepare 阶段留下 `.rej`。
+  当时 `check-patch-stack.sh --strict`、`check-airoha-critical.sh`、
+  seed 检查和 `make target/linux/compile` 全绿，因为它们都不碰
+  `package/`。同步时务必跑 `scripts/check-package-patches.sh <旧基线> <新提交>`。
+- **上游删镜像命令（`Build/gzip`）**：上游 `215d0527ca treewide: use
+  libdeflate for gzip` 删掉了 `Build/gzip`，把设备定义改成
+  `libdeflate-gzip`。我们 `target/linux/airoha/image/{an7581,an7583}.mk`
+  里的本地设备块没跟着改，`make target/linux/compile` 不会暴露，直到
+  `target/linux/install` 生成镜像才报 `Missing Build/gzip`。本地新增设备时
+  统一用 `KERNEL := kernel-bin | libdeflate-gzip`；
+  `scripts/check-airoha-critical.sh` 现在会静态检查镜像配方里引用的
+  `Build/*` 是否都已定义（注意 `fit gzip ...` 是 FIT 压缩参数，不受影响）。
+- **`.gitattributes` 不能对 `*.patch` 强制 LF**：本仓库曾把 `*.patch` 设为
+  `text eol=lf`，结果把上游针对 CRLF 源码生成的 `tools/7z/patches/`
+  （以及 `package/kernel/aic8800/patches/`）改写成 LF，`tools/7z` 在
+  prepare 阶段报 `Hunk #1 FAILED ... (different line endings)`。补丁文件
+  必须保持原始字节，只保留 upstream 的 `*.patch whitespace=...` 属性。
 - 历史上 `image/an7581.mk` 里的 `gemtek_xr1710g*` / `gemtek_xg2010g-ubi` /
   `gemtek_xg2010g-2g-ubi` 曾被对齐 pbs05 时覆盖，后来又把 naoki66 的整套
   设备线搬回来，导致每次同步 pbs05 都在同一批设备表上冲突。2026-11-20 已

@@ -120,6 +120,43 @@ else
 	warn "还没有 profiles.json（未构建），跳过构建产物校验"
 fi
 
+echo "== 镜像配方命令 =="
+if python3 - <<'PY'
+import glob, re, sys
+defined = set()
+for f in glob.glob('include/*.mk'):
+    try:
+        s = open(f, encoding='utf-8', errors='ignore').read()
+    except OSError:
+        continue
+    defined |= set(re.findall(r'define\s+Build/([A-Za-z0-9_-]+)', s))
+builtin = {'kernel-bin', 'fit', 'lzma', 'pad-to', 'pad-rootfs', 'pad-offset',
+           'append-kernel', 'append-rootfs', 'append-metadata', 'append-dtb',
+           'append-ubi', 'append-squashfs4-fakeroot', 'check-size', 'check-hash'}
+missing = {}
+for f in sorted(glob.glob('target/linux/airoha/image/*')):
+    if f.endswith('/Makefile'):
+        continue
+    for i, line in enumerate(open(f, encoding='utf-8', errors='ignore'), 1):
+        if not re.match(r'\s*(KERNEL|KERNEL_INITRAMFS|IMAGE/[^:=\s]+)\s*[:+]?=', line):
+            continue
+        for part in line.split('|')[1:]:
+            tok = part.strip().split()[0].strip('\\') if part.strip() else ''
+            if not tok or tok.startswith('$'):
+                continue
+            if tok not in defined and tok not in builtin:
+                missing.setdefault(tok, []).append(f'{f}:{i}')
+if missing:
+    for tok, locs in sorted(missing.items()):
+        print(f'  未定义的镜像命令 Build/{tok}: ' + ', '.join(locs[:3]), file=sys.stderr)
+    sys.exit(1)
+PY
+then
+	ok "airoha 镜像配方引用的 Build/ 命令均已定义"
+else
+	bad "airoha 镜像配方引用了未定义的 Build/ 命令（上游可能已移除，如 Build/gzip -> libdeflate-gzip）"
+fi
+
 echo
 if [ "$fail" -eq 0 ]; then
 	echo "✓ airoha 关键 USB 断言全部通过"
