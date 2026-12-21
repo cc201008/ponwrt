@@ -1,5 +1,5 @@
 diff --git a/airoha-pon-daemons/src/src/oam/config.rs b/airoha-pon-daemons/src/src/oam/config.rs
-index 045fe52..ad059ce 100644
+index f4f3021..ca5ac8d 100644
 --- a/airoha-pon-daemons/src/src/oam/config.rs
 +++ b/airoha-pon-daemons/src/src/oam/config.rs
 @@ -4,6 +4,20 @@ use std::io;
@@ -23,45 +23,27 @@ index 045fe52..ad059ce 100644
  #[derive(Clone, Debug)]
  pub struct OamConfig {
      pub operator: String,
-@@ -20,6 +34,16 @@ pub struct OamConfig {
-     pub loid_password: Vec<u8>,
-     pub ge_ports: u8,
-     pub active_serial_number: Option<[u8; 8]>,
-+    /// Enable Huawei CTC OAM interoperability quirks.
-+    pub huawei_compat: bool,
+@@ -32,6 +46,8 @@ pub struct OamConfig {
+     /// block, c7/0002 = 0x0001, c7/0005 auth info, legacy profile SET acks and
+     /// replies to private organization OUIs.
+     pub huawei_compat: bool,
 +    /// ONU identity block layout reported for CTC leaf 0x0001.
 +    pub identity_layout: IdentityLayout,
-+    /// Raw CTC leaf 0x0001 payload; overrides identity_layout when set.
-+    pub identity_block: Option<Vec<u8>>,
-+    /// Ten-byte CTC leaf 0x0005 authentication information.
-+    pub auth_info: Vec<u8>,
-+    /// Fourteen-byte region field used by the Huawei stock identity layout.
-+    pub region_code: Vec<u8>,
+     pub active_serial_number: Option<[u8; 8]>,
  }
  
- impl Default for OamConfig {
-@@ -39,6 +63,11 @@ impl Default for OamConfig {
-             loid_password: Vec::new(),
-             ge_ports: 1,
-             active_serial_number: None,
-+            huawei_compat: false,
+@@ -56,6 +72,7 @@ impl Default for OamConfig {
+             identity_block: None,
+             force_service_ready: false,
+             huawei_compat: false,
 +            identity_layout: IdentityLayout::Serial8,
-+            identity_block: None,
-+            auth_info: vec![0u8; 10],
-+            region_code: Vec::new(),
+             active_serial_number: None,
          }
      }
- }
-@@ -86,6 +115,49 @@ impl OamConfig {
-                 io::Error::new(io::ErrorKind::InvalidData, "ge_ports must be an integer")
-             })?;
+@@ -129,6 +146,25 @@ impl OamConfig {
+         {
+             config.huawei_compat = matches!(value, "1" | "true" | "yes" | "on");
          }
-+        if let Some(value) = section
-+            .option("huawei_compat")
-+            .filter(|value| !value.is_empty())
-+        {
-+            config.huawei_compat = parse_bool(value);
-+        }
 +        if let Some(value) = section
 +            .option("identity_layout")
 +            .filter(|value| !value.is_empty())
@@ -81,91 +63,27 @@ index 045fe52..ad059ce 100644
 +        } else if config.huawei_compat {
 +            config.identity_layout = IdentityLayout::Legacy;
 +        }
-+        if let Some(value) = section
-+            .option("identity_block")
-+            .filter(|value| !value.is_empty())
-+        {
-+            config.identity_block = Some(parse_hex_vec(value.as_bytes(), "identity_block")?);
-+        }
-+        if let Some(value) = section
-+            .option("auth_info")
-+            .filter(|value| !value.is_empty())
-+        {
-+            config.auth_info = parse_hex_vec(value.as_bytes(), "auth_info")?;
-+        }
-+        if let Some(value) = section
-+            .option("region_code")
-+            .filter(|value| !value.is_empty())
-+        {
-+            config.region_code = value.as_bytes().to_vec();
-+        }
  
          config.validate()?;
          Ok(config)
-@@ -173,6 +245,34 @@ fn parse_hex_array<const N: usize>(value: &[u8], key: &str) -> io::Result<[u8; N
-     Ok(output)
- }
- 
-+fn parse_bool(value: &str) -> bool {
-+    matches!(value, "1" | "true" | "yes" | "on")
-+}
-+
-+fn parse_hex_vec(value: &[u8], key: &str) -> io::Result<Vec<u8>> {
-+    let text = string_value(value, key)?;
-+    let text = text.trim_start_matches("0x");
-+    if text.len() % 2 != 0 {
-+        return Err(io::Error::new(
-+            io::ErrorKind::InvalidData,
-+            format!("{key} must contain an even number of hexadecimal digits"),
-+        ));
-+    }
-+
-+    let mut output = Vec::with_capacity(text.len() / 2);
-+    for index in (0..text.len()).step_by(2) {
-+        output.push(
-+            u8::from_str_radix(&text[index..index + 2], 16).map_err(|_| {
-+                io::Error::new(
-+                    io::ErrorKind::InvalidData,
-+                    format!("{key} contains a non-hex digit"),
-+                )
-+            })?,
-+        );
-+    }
-+    Ok(output)
-+}
-+
- fn parse_versions(value: &[u8]) -> io::Result<Vec<u8>> {
-     let text = string_value(value, "ctc_versions")?;
-     let mut versions = Vec::new();
-@@ -262,4 +362,40 @@ mod tests {
-             *b"OWRT\x22\x33\x44\x55"
-         );
+@@ -338,4 +374,40 @@ mod tests {
+         assert_eq!(oam.auth_info, [0x31, 0x4c, 0x7e, 0x0d, 0x19, 0xc8, 0x3f, 0x67, 0x00, 0x37]);
+         assert_eq!(oam.identity_block.unwrap(), [1; 54]);
      }
 +
 +    #[test]
-+    fn huawei_compat_options_are_parsed() {
++    fn huawei_identity_layout_is_parsed() {
 +        let config = PonConfig::parse(
 +            "config oam 'line0_oam'\n\
 +             \toption line 'line0'\n\
 +             \toption huawei_compat '1'\n\
-+             \toption identity_layout 'huawei54'\n\
-+             \toption auth_info '314c7e0d19c83f670037'\n\
-+             \toption region_code 'TEST_REGION_01'\n",
++             \toption identity_layout 'huawei54'\n",
 +        )
 +        .unwrap();
 +        let oam = OamConfig::from_section(config.linked_section("oam", "line0").unwrap()).unwrap();
-+
 +        assert!(oam.huawei_compat);
 +        assert_eq!(oam.identity_layout, IdentityLayout::Huawei54);
-+        assert_eq!(
-+            oam.auth_info,
-+            vec![0x31, 0x4c, 0x7e, 0x0d, 0x19, 0xc8, 0x3f, 0x67, 0x00, 0x37]
-+        );
-+        assert_eq!(oam.region_code, b"TEST_REGION_01");
-+    }
 +
-+    #[test]
-+    fn custom_identity_layout_is_parsed() {
 +        let config = PonConfig::parse(
 +            "config oam 'line0_oam'\n\
 +             \toption line 'line0'\n\
@@ -174,276 +92,102 @@ index 045fe52..ad059ce 100644
 +        )
 +        .unwrap();
 +        let oam = OamConfig::from_section(config.linked_section("oam", "line0").unwrap()).unwrap();
-+
 +        assert_eq!(oam.identity_layout, IdentityLayout::Custom);
++    }
++
++    #[test]
++    fn huawei_compat_defaults_to_legacy_layout() {
++        let config = PonConfig::parse(
++            "config oam 'line0_oam'\n\
++             \toption line 'line0'\n\
++             \toption huawei_compat '1'\n",
++        )
++        .unwrap();
++        let oam = OamConfig::from_section(config.linked_section("oam", "line0").unwrap()).unwrap();
++        assert_eq!(oam.identity_layout, IdentityLayout::Legacy);
 +    }
  }
 diff --git a/airoha-pon-daemons/src/src/oam/ctc.rs b/airoha-pon-daemons/src/src/oam/ctc.rs
-index 58cf5d0..4ba2f37 100644
+index c0e6397..d78f535 100644
 --- a/airoha-pon-daemons/src/src/oam/ctc.rs
 +++ b/airoha-pon-daemons/src/src/oam/ctc.rs
 @@ -2,7 +2,7 @@
  
- use std::collections::BTreeSet;
+ use std::collections::{BTreeMap, BTreeSet};
  
 -use super::config::{fixed_width, fixed_width_right, OamConfig};
 +use super::config::{fixed_width, fixed_width_right, IdentityLayout, OamConfig};
  use crate::wire::{Reader, Writer};
  
  const INFO_TYPE_ORGANIZATION_SPECIFIC: u8 = 0xfe;
-@@ -32,10 +32,20 @@ const LEAF_ONU_SN: u16 = 0x0001;
- const LEAF_FIRMWARE_VERSION: u16 = 0x0002;
- const LEAF_CHIPSET_ID: u16 = 0x0003;
- const LEAF_ONU_CAPABILITIES_1: u16 = 0x0004;
-+const LEAF_ONU_AUTH_INFO: u16 = 0x0005;
- const LEAF_ONU_CAPABILITIES_2: u16 = 0x0007;
- const LEAF_ONU_CAPABILITIES_3: u16 = 0x000c;
- const LEAF_VLAN: u16 = 0x0021;
+@@ -44,6 +44,9 @@ const LEGACY_PROFILE_LEAVES: &[u16] = &[
+     0x0011, 0x0012, 0x0013, 0x0014, 0x0015, 0x0016, 0x0017, 0x0018, 0x0031, 0x0032, 0x0033,
+ ];
  
-+/// Legacy CTC profile/VLAN attributes provisioned by Huawei OLTs before
-+/// service is enabled. Acknowledge them only in Huawei compatibility mode.
-+const LEGACY_PROFILE_LEAVES: &[u16] = &[
-+    0x0011, 0x0012, 0x0013, 0x0014, 0x0015, 0x0016, 0x0017, 0x0018, 0x0031, 0x0032, 0x0033,
-+];
-+
 +/// OUIs used by Huawei OLT private organization PDUs.
 +const HUAWEI_OUIS: [[u8; 3]; 2] = [[0x00, 0x0f, 0x3e], [0xbc, 0x61, 0x4e]];
 +
  const SET_OK: u8 = 0x80;
  const BAD_PARAMETERS: u8 = 0x86;
  const NO_RESOURCE: u8 = 0x87;
-@@ -195,7 +205,38 @@ impl CtcSession {
+@@ -207,7 +210,11 @@ impl CtcSession {
              return Err("CTC organization PDU is truncated");
          }
          if payload[..3] != config.ctc_oui {
--            return Err("CTC organization PDU has an unexpected OUI");
+-            if !config.huawei_compat || payload[..3] != [0x00, 0x0f, 0x3e] {
 +            if !config.huawei_compat
 +                || !HUAWEI_OUIS
 +                    .iter()
 +                    .any(|oui| payload[..3] == oui[..])
 +            {
-+                return Err("CTC organization PDU has an unexpected OUI");
-+            }
-+            /* Huawei OLTs address private organization PDUs to their own MAC
-+             * prefix. Answer them instead of dropping: the OLT retries and
-+             * never completes authentication while they go unanswered. */
-+            let ext = payload[3];
-+            let data = &payload[4..];
-+            let resp_ext = match ext {
-+                0x01 => 0x02,
-+                0x03 => 0x04,
-+                _ => {
-+                    self.unsupported_requests += 1;
-+                    return Ok(OrgOutcome {
-+                        response: None,
-+                        events: vec![format!("private OUI ext=0x{ext:02x} ignored")],
-+                    });
-+                }
-+            };
-+            let mut response = payload[..3].to_vec();
-+            response.push(resp_ext);
-+            if data.len() >= 3 {
-+                response.extend_from_slice(&data[..3]);
-+            }
-+            return Ok(OrgOutcome {
-+                response: Some(response),
-+                events: vec![format!("private OUI ext=0x{ext:02x} answered 0x{resp_ext:02x}")],
-+            });
-         }
-         if self.state != DiscoveryState::Operational {
-             return Err("CTC organization PDU arrived before version negotiation");
-@@ -217,7 +258,7 @@ impl CtcSession {
+                 return Err("CTC organization PDU has an unexpected OUI");
              }
-             OPCODE_SET_REQUEST => {
-                 self.set_requests += 1;
--                let outcome = self.handle_set(&payload[4..])?;
-+                let outcome = self.handle_set(&payload[4..], config)?;
-                 Ok(OrgOutcome {
-                     response: Some(with_org_header(
-                         config.ctc_oui,
-@@ -390,7 +431,11 @@ impl CtcSession {
-         })
-     }
- 
--    fn handle_set(&mut self, data: &[u8]) -> Result<VariableOutcome, &'static str> {
-+    fn handle_set(
-+        &mut self,
-+        data: &[u8],
-+        config: &OamConfig,
-+    ) -> Result<VariableOutcome, &'static str> {
-         let mut offset = 0;
-         let mut object = None;
-         let mut object_written = false;
-@@ -431,7 +476,7 @@ impl CtcSession {
-                 (&data[offset + 4..offset + 4 + width], 4 + width)
-             };
- 
--            let result = self.set_value(branch, leaf, object, value);
-+            let result = self.set_value(branch, leaf, object, value, config);
-             events.push(format_variable_event(
-                 "SET",
-                 object,
-@@ -455,6 +500,43 @@ impl CtcSession {
-         })
-     }
- 
-+    fn onu_identity(&self, config: &OamConfig, source_mac: [u8; 6]) -> Vec<u8> {
-+        if !config.huawei_compat {
-+            return config.onu_serial(source_mac).to_vec();
-+        }
-+        if let Some(block) = config.identity_block.as_ref() {
-+            return block.clone();
-+        }
-+
-+        match config.identity_layout {
-+            IdentityLayout::Serial8 => config.onu_serial(source_mac).to_vec(),
-+            IdentityLayout::Legacy => {
-+                let mut value = fixed_width(&config.vendor_id, 4);
-+                value.extend_from_slice(&fixed_width(&config.model, 4));
-+                value.extend_from_slice(&source_mac);
-+                value.extend_from_slice(&fixed_width(&config.hardware_version, 8));
-+                value.extend_from_slice(&fixed_width(&config.software_version, 16));
-+                if self.selected_version.unwrap_or(0) >= 0x30 {
-+                    value.extend_from_slice(&fixed_width(&config.equipment_id, 16));
+             let ext = payload[3];
+@@ -518,6 +525,23 @@ impl CtcSession {
+                 if !config.huawei_compat {
+                     return Ok(config.onu_serial(source_mac).to_vec());
+                 }
++                match config.identity_layout {
++                    IdentityLayout::Serial8 | IdentityLayout::Custom => {
++                        return Ok(config.onu_serial(source_mac).to_vec())
++                    }
++                    IdentityLayout::Legacy => {
++                        let mut value = fixed_width(&config.vendor_id, 4);
++                        value.extend_from_slice(&fixed_width(&config.model, 4));
++                        value.extend_from_slice(&source_mac);
++                        value.extend_from_slice(&fixed_width(&config.hardware_version, 8));
++                        value.extend_from_slice(&fixed_width(&config.software_version, 16));
++                        if self.selected_version.unwrap_or(0) >= 0x30 {
++                            value.extend_from_slice(&fixed_width(&config.equipment_id, 16));
++                        }
++                        return Ok(value);
++                    }
++                    IdentityLayout::Huawei54 => {}
 +                }
-+                value
-+            }
-+            IdentityLayout::Huawei54 => {
-+                let mut value = Vec::with_capacity(54);
-+                value.extend_from_slice(&config.onu_serial(source_mac));
-+                value.extend_from_slice(&source_mac);
-+                value.extend_from_slice(&[0, 0]);
-+                value.extend_from_slice(&fixed_width(&config.hardware_version, 6));
-+                value.extend_from_slice(&[0, 0, 0]);
-+                value.extend_from_slice(&fixed_width(&config.software_version, 13));
-+                value.extend_from_slice(&[0, 0]);
-+                value.extend_from_slice(&fixed_width(&config.region_code, 14));
-+                value
-+            }
-+            IdentityLayout::Custom => config.onu_serial(source_mac).to_vec(),
-+        }
-+    }
-+
-     fn get_value(
-         &self,
-         branch: u8,
-@@ -468,11 +550,18 @@ impl CtcSession {
-         }
- 
-         match leaf {
--            LEAF_ONU_SN if object.is_none() => Ok(config.onu_serial(source_mac).to_vec()),
-+            LEAF_ONU_SN if object.is_none() => Ok(self.onu_identity(config, source_mac)),
-             LEAF_FIRMWARE_VERSION if object.is_none() => {
--                Ok(config.firmware_version.iter().copied().take(127).collect())
-+                if config.huawei_compat {
-+                    Ok(vec![0x00, 0x01])
-+                } else {
-+                    Ok(config.firmware_version.iter().copied().take(127).collect())
-+                }
-             }
-             LEAF_CHIPSET_ID if object.is_none() => Ok(config.chipset_id.to_vec()),
-+            LEAF_ONU_AUTH_INFO if object.is_none() && config.huawei_compat => {
-+                Ok(config.auth_info.clone())
-+            }
-             LEAF_ONU_CAPABILITIES_1 if object.is_none() => {
-                 let mut value = vec![0; 26];
-                 value[0] = 0x01;
-@@ -504,7 +593,7 @@ impl CtcSession {
-                 // The HGU reports transparent mode and publishes received Set rules for netifd.
-                 Ok(vec![0])
-             }
--            _ => Err(if leaf == 0x0005 {
-+            _ => Err(if leaf == LEAF_ONU_AUTH_INFO {
-                 NO_RESOURCE
-             } else {
-                 BAD_PARAMETERS
-@@ -512,27 +601,47 @@ impl CtcSession {
-         }
-     }
- 
--    fn set_value(&mut self, branch: u8, leaf: u16, object: Option<Object>, value: &[u8]) -> u8 {
--        if branch != EXTENDED_ATTRIBUTE || leaf != LEAF_VLAN {
-+    fn set_value(
-+        &mut self,
-+        branch: u8,
-+        leaf: u16,
-+        object: Option<Object>,
-+        value: &[u8],
-+        config: &OamConfig,
-+    ) -> u8 {
+                 // Huawei CTC OLTs expect the 54-byte identity block:
+                 // SN(8) MAC(6) pad(2) HW(6) pad(3) SW(13) pad(2) region(14).
+                 let mut value = Vec::with_capacity(54);
+@@ -589,6 +613,9 @@ impl CtcSession {
+         value: &[u8],
+         config: &OamConfig,
+     ) -> u8 {
 +        if config.huawei_compat && (branch == STANDARD_ACTION || branch == EXTENDED_ACTION) {
 +            return SET_OK;
 +        }
-+        if branch != EXTENDED_ATTRIBUTE {
+         if branch != EXTENDED_ATTRIBUTE {
              self.unsupported_requests += 1;
              return BAD_PARAMETERS;
-         }
-         let object = match object {
-             Some(object) if object.leaf == OBJECT_LEAF_PORT => object,
--            _ => return BAD_PARAMETERS,
--        };
--        let mode = match value.first().copied() {
--            Some(mode @ 0..=4) => mode,
--            _ => return BAD_PARAMETERS,
-+            _ => {
-+                self.unsupported_requests += 1;
-+                return BAD_PARAMETERS;
-+            }
-         };
-+        if leaf == LEAF_VLAN {
-+            let mode = match value.first().copied() {
-+                Some(mode @ 0..=4) => mode,
-+                _ => return BAD_PARAMETERS,
-+            };
- 
--        // The HGU data path preserves OLT-provisioned tags for Linux VLAN and netifd policy.
--        self.vlan = Some(VlanConfiguration {
--            object_index: object.index,
--            mode,
--            raw: value.to_vec(),
--        });
--        SET_OK
-+            // The HGU data path preserves OLT-provisioned tags for Linux VLAN and netifd policy.
-+            self.vlan = Some(VlanConfiguration {
-+                object_index: object.index,
-+                mode,
-+                raw: value.to_vec(),
-+            });
-+            return SET_OK;
-+        }
-+        if config.huawei_compat && LEGACY_PROFILE_LEAVES.contains(&leaf) {
-+            return SET_OK;
-+        }
-+        self.unsupported_requests += 1;
-+        BAD_PARAMETERS
-     }
- }
- 
-@@ -681,7 +790,9 @@ mod tests {
-             0x00,
-         ];
- 
--        let outcome = session.handle_set(&request).expect("valid VLAN SET");
-+        let outcome = session
-+            .handle_set(&request, &OamConfig::default())
-+            .expect("valid VLAN SET");
- 
-         assert_eq!(outcome.events.len(), 1);
-         assert_eq!(
-@@ -697,7 +808,9 @@ mod tests {
-         let mut session = CtcSession::new();
-         let request = [EXTENDED_ATTRIBUTE, 0x00, 0x22, 0x01, 0x00, 0x00];
- 
--        let outcome = session.handle_set(&request).expect("well-formed SET");
-+        let outcome = session
-+            .handle_set(&request, &OamConfig::default())
-+            .expect("well-formed SET");
- 
-         assert_eq!(outcome.events.len(), 1);
-         assert_eq!(
-@@ -706,4 +819,161 @@ mod tests {
-         );
-         assert_eq!(session.unsupported_requests, 1);
+@@ -891,6 +918,7 @@ mod tests {
+     fn onu_identity_block_is_54_bytes_and_uses_firmware_answer() {
+         let mut config = OamConfig::default();
+         config.huawei_compat = true;
++        config.identity_layout = IdentityLayout::Huawei54;
+         config.hardware_version = b"627.A".to_vec();
+         config.software_version = b"V3R016C10S135".to_vec();
+         config.region_code = b"TEST_REGION_01".to_vec();
+@@ -914,4 +942,90 @@ mod tests {
+         assert_eq!(&value[25..38], b"V3R016C10S135");
+         assert_eq!(&value[40..54], b"TEST_REGION_01");
      }
 +
 +    #[test]
@@ -479,53 +223,18 @@ index 58cf5d0..4ba2f37 100644
 +    }
 +
 +    #[test]
-+    fn huawei54_identity_layout_is_fifty_four_bytes() {
-+        let session = CtcSession::new();
-+        let mut config = OamConfig::default();
-+        config.huawei_compat = true;
-+        config.identity_layout = IdentityLayout::Huawei54;
-+        config.active_serial_number = Some(*b"HWTC1234");
-+        config.hardware_version = b"627.A".to_vec();
-+        config.software_version = b"V3R016C10S135".to_vec();
-+        config.region_code = b"TEST_REGION_01".to_vec();
-+
-+        let value = session
-+            .get_value(
-+                EXTENDED_ATTRIBUTE,
-+                LEAF_ONU_SN,
-+                None,
-+                &config,
-+                [0x00, 0x0f, 0x3e, 0x12, 0x34, 0x56],
-+            )
-+            .expect("Huawei stock identity");
-+
-+        assert_eq!(value.len(), 54);
-+        assert_eq!(&value[..8], b"HWTC1234");
-+        assert_eq!(&value[8..14], &[0x00, 0x0f, 0x3e, 0x12, 0x34, 0x56]);
-+        assert_eq!(&value[16..22], b"627.A\0");
-+        assert_eq!(&value[25..38], b"V3R016C10S135");
-+        assert_eq!(&value[40..54], b"TEST_REGION_01");
-+    }
-+
-+    #[test]
 +    fn custom_identity_block_overrides_the_selected_layout() {
 +        let session = CtcSession::new();
 +        let mut config = OamConfig::default();
 +        config.huawei_compat = true;
 +        config.identity_layout = IdentityLayout::Custom;
-+        config.identity_block = Some(vec![0xaa, 0xbb, 0xcc]);
++        config.identity_block = Some([0xaa; 54]);
 +
 +        let value = session
-+            .get_value(
-+                EXTENDED_ATTRIBUTE,
-+                LEAF_ONU_SN,
-+                None,
-+                &config,
-+                [0; 6],
-+            )
++            .get_value(EXTENDED_ATTRIBUTE, LEAF_ONU_SN, None, &config, [0; 6])
 +            .expect("custom identity");
 +
-+        assert_eq!(value, vec![0xaa, 0xbb, 0xcc]);
++        assert_eq!(value, vec![0xaa; 54]);
 +    }
 +
 +    #[test]
@@ -550,61 +259,25 @@ index 58cf5d0..4ba2f37 100644
 +    }
 +
 +    #[test]
-+    fn private_oui_is_answered_only_for_huawei_and_only_when_enabled() {
++    fn private_oui_is_answered_for_both_huawei_ouis() {
 +        let mut session = CtcSession::new();
 +        let mut config = OamConfig::default();
-+        let request = [0x00, 0x0f, 0x3e, 0x01, 0xaa, 0xbb, 0xcc];
-+
-+        assert!(session
-+            .handle_organization_pdu(&request, &config, [0; 6])
-+            .is_err());
-+
 +        config.huawei_compat = true;
-+        let outcome = session
-+            .handle_organization_pdu(&request, &config, [0; 6])
-+            .expect("Huawei private OUI");
-+        assert_eq!(
-+            outcome.response,
-+            Some(vec![0x00, 0x0f, 0x3e, 0x02, 0xaa, 0xbb, 0xcc])
-+        );
 +
-+        let foreign = [0x11, 0x22, 0x33, 0x01, 0xaa, 0xbb, 0xcc];
-+        assert!(session
-+            .handle_organization_pdu(&foreign, &config, [0; 6])
-+            .is_err());
-+    }
-+
-+    #[test]
-+    fn legacy_profile_set_is_acknowledged_only_with_huawei_compat() {
-+        let mut session = CtcSession::new();
-+        let request = [
-+            OBJECT_BRANCH_V1,
-+            0x00,
-+            0x01,
-+            0x01,
-+            0x01,
-+            EXTENDED_ATTRIBUTE,
-+            0x00,
-+            0x12,
-+            0x01,
-+            0x00,
-+        ];
-+        let mut config = OamConfig::default();
-+
-+        let outcome = session
-+            .handle_set(&request, &config)
-+            .expect("SET without Huawei compat");
-+        assert!(outcome.events[0].contains("result=0x86"));
-+
-+        config.huawei_compat = true;
-+        let outcome = session
-+            .handle_set(&request, &config)
-+            .expect("SET with Huawei compat");
-+        assert!(outcome.events[0].contains("result=0x80"));
++        for oui in [[0x00, 0x0f, 0x3e], [0xbc, 0x61, 0x4e]] {
++            let request = [oui[0], oui[1], oui[2], 0x01, 0xaa, 0xbb, 0xcc];
++            let outcome = session
++                .handle_organization_pdu(&request, &config, [0; 6])
++                .expect("Huawei private OUI");
++            assert_eq!(
++                outcome.response,
++                Some(vec![oui[0], oui[1], oui[2], 0x02, 0xaa, 0xbb, 0xcc])
++            );
++        }
 +    }
  }
 diff --git a/airoha-pon-daemons/src/src/omci/config.rs b/airoha-pon-daemons/src/src/omci/config.rs
-index 28c9f8c..8c6ecf4 100644
+index 3452543..8c383eb 100644
 --- a/airoha-pon-daemons/src/src/omci/config.rs
 +++ b/airoha-pon-daemons/src/src/omci/config.rs
 @@ -2,6 +2,19 @@
@@ -627,7 +300,7 @@ index 28c9f8c..8c6ecf4 100644
  #[derive(Clone, Debug)]
  pub struct IdentityConfig {
      pub omcc_version: u8,
-@@ -16,6 +29,8 @@ pub struct IdentityConfig {
+@@ -17,6 +30,8 @@ pub struct IdentityConfig {
      pub loid_password: Vec<u8>,
      pub operator_id: Vec<u8>,
      pub serial_number: Vec<u8>,
@@ -636,7 +309,7 @@ index 28c9f8c..8c6ecf4 100644
  }
  
  impl Default for IdentityConfig {
-@@ -32,6 +47,7 @@ impl Default for IdentityConfig {
+@@ -34,6 +49,7 @@ impl Default for IdentityConfig {
              loid_password: Vec::new(),
              operator_id: b"CTC".to_vec(),
              serial_number: Vec::new(),
@@ -644,7 +317,7 @@ index 28c9f8c..8c6ecf4 100644
          }
      }
  }
-@@ -71,6 +87,20 @@ impl IdentityConfig {
+@@ -74,6 +90,20 @@ impl IdentityConfig {
                  *destination = value.as_bytes().to_vec();
              }
          }
@@ -665,7 +338,7 @@ index 28c9f8c..8c6ecf4 100644
  
          config
      }
-@@ -184,4 +214,30 @@ mod tests {
+@@ -187,4 +217,30 @@ mod tests {
          assert!(!IdentityConfig::default().disable_enhanced_security);
          assert_eq!(IdentityConfig::default().alloc_id_timeout, 30);
      }
@@ -697,7 +370,7 @@ index 28c9f8c..8c6ecf4 100644
 +    }
  }
 diff --git a/airoha-pon-daemons/src/src/omci/mib.rs b/airoha-pon-daemons/src/src/omci/mib.rs
-index 56e3c6c..5f4a620 100644
+index 43037fb..d07276b 100644
 --- a/airoha-pon-daemons/src/src/omci/mib.rs
 +++ b/airoha-pon-daemons/src/src/omci/mib.rs
 @@ -2,7 +2,7 @@
@@ -709,177 +382,103 @@ index 56e3c6c..5f4a620 100644
  use super::protocol::{
      attribute_bit, Request, Response, ACTION_CREATE, ACTION_DELETE, ACTION_GET,
      ACTION_GET_ALL_ALARMS, ACTION_GET_ALL_ALARMS_NEXT, ACTION_GET_CURRENT_DATA, ACTION_GET_NEXT,
-@@ -21,7 +21,7 @@ use super::security;
- #[allow(unused_imports)]
- pub use super::schema::{
-     CLASS_ANI_G, CLASS_CARDHOLDER, CLASS_CIRCUIT_PACK, CLASS_CTC_LOID_AUTH,
--    CLASS_ENHANCED_SECURITY_CONTROL, CLASS_ETHERNET_FRAME_EXTENDED_PM,
-+    CLASS_CUC_ONU_CAPABILITY, CLASS_ENHANCED_SECURITY_CONTROL, CLASS_ETHERNET_FRAME_EXTENDED_PM,
-     CLASS_ETHERNET_PM_HISTORY_DATA, CLASS_ETHERNET_PM_HISTORY_DATA_2,
-     CLASS_ETHERNET_PM_HISTORY_DATA_3, CLASS_EXTENDED_VLAN_TAGGING, CLASS_FEC_PM_HISTORY_DATA,
-     CLASS_GAL_ETHERNET_PROFILE, CLASS_GEM_INTERWORKING_TP, CLASS_GEM_PORT_NETWORK_CTP,
-@@ -29,11 +29,12 @@ pub use super::schema::{
-     CLASS_MAC_BRIDGE_PORT_FILTER_PREASSIGN_DATA, CLASS_MAC_BRIDGE_PORT_PM_HISTORY_DATA,
-     CLASS_MAC_BRIDGE_SERVICE_PROFILE, CLASS_MULTICAST_GEM_INTERWORKING_TP,
-     CLASS_MULTICAST_OPERATIONS_PROFILE, CLASS_MULTICAST_SUBSCRIBER_CONFIG,
--    CLASS_MULTICAST_SUBSCRIBER_MONITOR, CLASS_OLT_G, CLASS_OMCI, CLASS_ONU2_G, CLASS_ONU_DATA,
--    CLASS_ONU_G, CLASS_ONU_POWER_SHEDDING, CLASS_PPTP_ETHERNET_UNI, CLASS_PRIORITY_QUEUE,
-+    CLASS_MULTICAST_SUBSCRIBER_MONITOR, CLASS_OLT_G, CLASS_OMCI, CLASS_ONU2_G,
-+    CLASS_ONU_CAPABILITY, CLASS_ONU_DATA, CLASS_ONU_G, CLASS_ONU_POWER_SHEDDING,
-+    CLASS_PPTP_ETHERNET_UNI, CLASS_PRIORITY_QUEUE,
-     CLASS_SOFTWARE_IMAGE, CLASS_TCONT, CLASS_THRESHOLD_DATA_1, CLASS_THRESHOLD_DATA_2,
-     CLASS_TRAFFIC_DESCRIPTOR, CLASS_TRAFFIC_SCHEDULER, CLASS_UNI_G, CLASS_VEIP, CLASS_VENDOR_247,
--    CLASS_VENDOR_351, CLASS_VLAN_TAGGING_FILTER,
-+    CLASS_VENDOR_351, CLASS_VENDOR_65330, CLASS_VENDOR_65346, CLASS_VLAN_TAGGING_FILTER,
- };
- 
- const TCONT_COUNT: u16 = 16;
-@@ -375,6 +376,30 @@ impl Mib {
+@@ -376,19 +376,21 @@ impl Mib {
                  .read_only(12, vec![0]),
          );
  
+-        for (class, operator, version) in [
+-            (CLASS_CUC_ONU_CAPABILITY, b"CUC\0", 3),
+-            (CLASS_ONU_CAPABILITY, b"CTC\0", 1),
+-        ] {
+-            mib.insert(
+-                class,
+-                0,
+-                ManagedEntity::default()
+-                    .read_only(1, operator.to_vec())
+-                    .read_only(2, vec![version])
+-                    .read_only(3, vec![1])
+-                    .read_only(4, vec![2]),
+-            );
 +        if identity.huawei_compat == HuaweiCompat::On {
-+            /* Values copied from the stock HN8546X6-30 MIB (omcicmd mib show):
-+             * 0xffb1: CUC\0, spec 3, ONU type 1, power supply 2
-+             * 0xfff9: CTC\0, spec 1, ONU type 1, power supply 2 */
-+            mib.insert(
-+                CLASS_CUC_ONU_CAPABILITY,
-+                0,
-+                ManagedEntity::default()
-+                    .read_only(1, b"CUC\0".to_vec())
-+                    .read_only(2, vec![3])
-+                    .read_only(3, vec![1])
-+                    .read_only(4, vec![2]),
-+            );
-+            mib.insert(
-+                CLASS_ONU_CAPABILITY,
-+                0,
-+                ManagedEntity::default()
-+                    .read_only(1, b"CTC\0".to_vec())
-+                    .read_only(2, vec![1])
-+                    .read_only(3, vec![1])
-+                    .read_only(4, vec![2]),
-+            );
-+        }
-+
++            for (class, operator, version) in [
++                (CLASS_CUC_ONU_CAPABILITY, b"CUC\0", 3),
++                (CLASS_ONU_CAPABILITY, b"CTC\0", 1),
++            ] {
++                mib.insert(
++                    class,
++                    0,
++                    ManagedEntity::default()
++                        .read_only(1, operator.to_vec())
++                        .read_only(2, vec![version])
++                        .read_only(3, vec![1])
++                        .read_only(4, vec![2]),
++                );
++            }
+         }
+ 
          let ctc_auth = ManagedEntity::default()
-             .read_only(1, fixed_width(&identity.operator_id, 4))
-             .read_only(2, fixed_width(&identity.loid, 24))
-@@ -468,6 +493,18 @@ impl Mib {
+@@ -492,18 +494,21 @@ impl Mib {
              entity_from_definition(CLASS_OLT_G, None).expect("OLT-G schema is registered"),
          );
  
-+        if identity.huawei_compat == HuaweiCompat::On {
-+            /* ANI-G is created by the ONU and must be present in MIB upload. Advertise
-+             * the local T-CONT count and the only supported GEM block length (48). */
+-        let mut ani_g = entity_from_definition(CLASS_ANI_G, None).expect("ANI-G schema is registered");
+-        ani_g.attributes.get_mut(&2).expect("ANI-G T-CONT count").value =
+-            TCONT_COUNT.to_be_bytes().to_vec();
+-        ani_g.attributes.get_mut(&3).expect("ANI-G GEM block length").value =
+-            48u16.to_be_bytes().to_vec();
+-        let ani_id = if identity.alcl_hgu {
+-            ani_g.attributes.get_mut(&1).expect("ANI-G SR indication").value[0] = 1;
+-            0x8001
+-        } else {
+-            1
+-        };
+-        mib.insert(CLASS_ANI_G, ani_id, ani_g);
++        if identity.alcl_hgu || identity.huawei_compat == HuaweiCompat::On {
 +            let mut ani_g =
 +                entity_from_definition(CLASS_ANI_G, None).expect("ANI-G schema is registered");
 +            ani_g.attributes.get_mut(&2).expect("ANI-G T-CONT count").value =
 +                TCONT_COUNT.to_be_bytes().to_vec();
 +            ani_g.attributes.get_mut(&3).expect("ANI-G GEM block length").value =
 +                48u16.to_be_bytes().to_vec();
-+            mib.insert(CLASS_ANI_G, 1, ani_g);
++            let ani_id = if identity.alcl_hgu {
++                ani_g.attributes.get_mut(&1).expect("ANI-G SR indication").value[0] = 1;
++                0x8001
++            } else {
++                1
++            };
++            mib.insert(CLASS_ANI_G, ani_id, ani_g);
 +        }
-+
+ 
          for entity_id in 1..=ETHERNET_UNI_COUNT {
              mib.insert(
-                 CLASS_UNI_G,
-@@ -1662,7 +1699,7 @@ mod tests {
-             .iter()
-             .filter(|definition| definition.origin == ManagedEntityOrigin::Olt)
-         {
--            let length = definition
-+            let Some(length) = definition
-                 .attributes
-                 .iter()
-                 .filter_map(|attribute| match (attribute.create, attribute.kind) {
-@@ -1672,7 +1709,11 @@ mod tests {
-                     _ => None,
-                 })
-                 .max()
--                .expect("OLT-created ME has a required create field");
-+            else {
-+                /* Create may legitimately carry no required fields. */
-+                assert!(Mib::dynamic_entity(definition.class_id, &[]).is_some());
-+                continue;
-+            };
-             assert!(Mib::dynamic_entity(definition.class_id, &vec![0; length]).is_some());
-             assert!(Mib::dynamic_entity(definition.class_id, &vec![0; length - 1]).is_none());
+@@ -2182,7 +2187,10 @@ mod tests {
+ 
+     #[test]
+     fn default_mib_exposes_ani_g_with_matching_tcont_capacity() {
+-        let mib = Mib::from_identity(&IdentityConfig::default());
++        let mib = Mib::from_identity(&IdentityConfig {
++            huawei_compat: HuaweiCompat::On,
++            ..IdentityConfig::default()
++        });
+         let ani_g = &mib.entities[&(CLASS_ANI_G, 1)];
+         assert_eq!(ani_g.attributes[&2].value, TCONT_COUNT.to_be_bytes());
+         assert_eq!(ani_g.attributes[&3].value, 48u16.to_be_bytes());
+@@ -2190,7 +2198,10 @@ mod tests {
+ 
+     #[test]
+     fn vendor_onu_capability_answers_get_for_operator_and_type() {
+-        let mut mib = Mib::from_identity(&IdentityConfig::default());
++        let mut mib = Mib::from_identity(&IdentityConfig {
++            huawei_compat: HuaweiCompat::On,
++            ..IdentityConfig::default()
++        });
+ 
+         for (class_id, operator, spec_version, onu_type) in [
+             (CLASS_CUC_ONU_CAPABILITY, b"CUC\0".as_slice(), 3, 1),
+@@ -2220,4 +2231,22 @@ mod tests {
+             assert_eq!(entity.attributes[&4].value, vec![2]);
          }
-@@ -2054,4 +2095,115 @@ mod tests {
-         assert_eq!(mib.dispatch(&set).result(), Some(RESULT_SUCCESS));
-         assert_eq!(mib.entities[&filter].attributes[&1].value, value);
      }
-+
-+    #[test]
-+    fn olt_can_create_vendor_65346_instances() {
-+        let mut mib = Mib::from_identity(&IdentityConfig::default());
-+        for entity_id in 1..=4 {
-+            let create = Request {
-+                encoding: super::super::protocol::Encoding::Baseline,
-+                tci: 1,
-+                message_type: 0x44,
-+                action: ACTION_CREATE,
-+                class_id: CLASS_VENDOR_65346,
-+                entity_id,
-+                attribute_mask: 0x0003,
-+                payload: &[],
-+                content: &[],
-+            };
-+            assert_eq!(
-+                mib.dispatch(&create).result(),
-+                Some(RESULT_SUCCESS),
-+                "entity {entity_id}"
-+            );
-+        }
-+    }
-+
-+    #[test]
-+    fn olt_can_create_and_configure_vendor_65330() {
-+        let mut mib = Mib::from_identity(&IdentityConfig::default());
-+        let create = Request {
-+            encoding: super::super::protocol::Encoding::Baseline,
-+            tci: 1,
-+            message_type: 0x44,
-+            action: ACTION_CREATE,
-+            class_id: CLASS_VENDOR_65330,
-+            entity_id: 0,
-+            attribute_mask: 0,
-+            payload: &[],
-+            content: &[],
-+        };
-+        assert_eq!(mib.dispatch(&create).result(), Some(RESULT_SUCCESS));
-+
-+        let values = [1u8, 1, 1, 1];
-+        let set = Request {
-+            message_type: 0x48,
-+            action: ACTION_SET,
-+            attribute_mask: 0xf000,
-+            payload: &values,
-+            content: &values,
-+            ..create
-+        };
-+        assert_eq!(mib.dispatch(&set).result(), Some(RESULT_SUCCESS));
-+
-+        let entity = &mib.entities[&(CLASS_VENDOR_65330, 0)];
-+        for index in 1..=4 {
-+            assert_eq!(entity.attributes[&index].value, vec![1]);
-+        }
-+    }
-+
-+    fn huawei_identity() -> IdentityConfig {
-+        let mut identity = IdentityConfig::default();
-+        identity.huawei_compat = HuaweiCompat::On;
-+        identity
-+    }
-+
-+    #[test]
-+    fn huawei_mib_exposes_ani_g_with_matching_tcont_capacity() {
-+        let mib = Mib::from_identity(&huawei_identity());
-+        let ani_g = &mib.entities[&(CLASS_ANI_G, 1)];
-+        assert_eq!(ani_g.attributes[&2].value, TCONT_COUNT.to_be_bytes());
-+        assert_eq!(ani_g.attributes[&3].value, 48u16.to_be_bytes());
-+    }
 +
 +    #[test]
 +    fn generic_mib_does_not_expose_huawei_vendor_entities() {
@@ -890,36 +489,13 @@ index 56e3c6c..5f4a620 100644
 +    }
 +
 +    #[test]
-+    fn vendor_onu_capability_answers_get_for_operator_and_type() {
-+        let mut mib = Mib::from_identity(&huawei_identity());
-+
-+        for (class_id, operator, spec_version, onu_type) in [
-+            (CLASS_CUC_ONU_CAPABILITY, b"CUC\0".as_slice(), 3, 1),
-+            (CLASS_ONU_CAPABILITY, b"CTC\0".as_slice(), 1, 1),
-+        ] {
-+            let get = Request {
-+                encoding: super::super::protocol::Encoding::Baseline,
-+                tci: 1,
-+                message_type: 0x49,
-+                action: ACTION_GET,
-+                class_id,
-+                entity_id: 0,
-+                attribute_mask: 0xa000,
-+                payload: &[],
-+                content: &[],
-+            };
-+            assert_eq!(
-+                mib.dispatch(&get).result(),
-+                Some(RESULT_SUCCESS),
-+                "class {class_id:#x} must answer the OLT GET"
-+            );
-+
-+            let entity = &mib.entities[&(class_id, 0)];
-+            assert_eq!(entity.attributes[&1].value, operator);
-+            assert_eq!(entity.attributes[&2].value, vec![spec_version]);
-+            assert_eq!(entity.attributes[&3].value, vec![onu_type]);
-+            assert_eq!(entity.attributes[&4].value, vec![2]);
-+        }
++    fn alcl_hgu_keeps_ani_g_without_huawei_compat() {
++        let mib = Mib::from_identity(&IdentityConfig {
++            alcl_hgu: true,
++            ..IdentityConfig::default()
++        });
++        assert!(mib.entities.contains_key(&(CLASS_ANI_G, 0x8001)));
++        assert!(!mib.entities.contains_key(&(CLASS_CUC_ONU_CAPABILITY, 0)));
 +    }
  }
 diff --git a/airoha-pon-daemons/src/src/omci/mod.rs b/airoha-pon-daemons/src/src/omci/mod.rs
@@ -1002,124 +578,21 @@ index c559550..a4504f5 100644
      let loid_configured = !identity.loid.is_empty();
      let omcc_version = identity.omcc_version;
      let disable_enhanced_security = identity.disable_enhanced_security;
-diff --git a/airoha-pon-daemons/src/src/omci/schema.rs b/airoha-pon-daemons/src/src/omci/schema.rs
-index b1dfe8e..b1dc200 100644
---- a/airoha-pon-daemons/src/src/omci/schema.rs
-+++ b/airoha-pon-daemons/src/src/omci/schema.rs
-@@ -50,6 +50,10 @@ pub const CLASS_VEIP: u16 = 329;
- pub const CLASS_ENHANCED_SECURITY_CONTROL: u16 = 332;
- pub const CLASS_ETHERNET_FRAME_EXTENDED_PM: u16 = 334;
- pub const CLASS_VENDOR_351: u16 = 351;
-+pub const CLASS_VENDOR_65330: u16 = 0xff32;
-+pub const CLASS_VENDOR_65346: u16 = 0xff42;
-+pub const CLASS_CUC_ONU_CAPABILITY: u16 = 0xffb1;
-+pub const CLASS_ONU_CAPABILITY: u16 = 0xfff9;
- pub const CLASS_CTC_LOID_AUTH: u16 = 0xfffa;
- 
- #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-@@ -639,6 +643,53 @@ const VENDOR_351_ATTRIBUTES: &[AttributeDefinition] = &[
-     AttributeDefinition::read_write(2, 2).required(0),
- ];
- 
-+/* OLT-created Huawei vendor class observed with Create (empty payload) followed
-+ * by Set of four one-byte attributes with value 01 01 01 01. */
-+const VENDOR_65330_ATTRIBUTES: &[AttributeDefinition] = &[
-+    AttributeDefinition::read_write(1, 1),
-+    AttributeDefinition::read_write(2, 1),
-+    AttributeDefinition::read_write(3, 1),
-+    AttributeDefinition::read_write(4, 1),
-+];
-+
-+/* OLT-created Huawei vendor class observed with four empty Create requests and
-+ * attribute mask 0x0003. Keep all sixteen attribute slots writable so the OLT
-+ * can populate whichever fields its profile uses. */
-+const VENDOR_65346_ATTRIBUTES: &[AttributeDefinition] = &[
-+    AttributeDefinition::read_write(1, 1),
-+    AttributeDefinition::read_write(2, 1),
-+    AttributeDefinition::read_write(3, 1),
-+    AttributeDefinition::read_write(4, 1),
-+    AttributeDefinition::read_write(5, 1),
-+    AttributeDefinition::read_write(6, 1),
-+    AttributeDefinition::read_write(7, 1),
-+    AttributeDefinition::read_write(8, 1),
-+    AttributeDefinition::read_write(9, 1),
-+    AttributeDefinition::read_write(10, 1),
-+    AttributeDefinition::read_write(11, 1),
-+    AttributeDefinition::read_write(12, 1),
-+    AttributeDefinition::read_write(13, 1),
-+    AttributeDefinition::read_write(14, 1),
-+    AttributeDefinition::read_write(15, 1),
-+    AttributeDefinition::read_write(16, 1),
-+];
-+
-+/* Huawei vendor MEs queried by the OLT during registration. Only attributes
-+ * 1 (operator id) and 3 (ONU type) are read in the observed GET mask 0xa000. */
-+const CUC_ONU_CAPABILITY_ATTRIBUTES: &[AttributeDefinition] = &[
-+    AttributeDefinition::read_only(1, 4),
-+    AttributeDefinition::read_only(2, 1),
-+    AttributeDefinition::read_only(3, 1),
-+    AttributeDefinition::read_only(4, 1),
-+];
-+
-+const ONU_CAPABILITY_ATTRIBUTES: &[AttributeDefinition] = &[
-+    AttributeDefinition::read_only(1, 4),
-+    AttributeDefinition::read_only(2, 1),
-+    AttributeDefinition::read_only(3, 1),
-+    AttributeDefinition::read_only(4, 1),
-+];
-+
- pub static MANAGED_ENTITIES: &[ManagedEntityDefinition] = &[
-     ManagedEntityDefinition {
-         class_id: CLASS_ONU_DATA,
-@@ -939,6 +990,34 @@ pub static MANAGED_ENTITIES: &[ManagedEntityDefinition] = &[
-         actions: ACTIONS_PM,
-         attributes: VENDOR_351_ATTRIBUTES,
-     },
-+    ManagedEntityDefinition {
-+        class_id: CLASS_VENDOR_65330,
-+        name: "Vendor class 65330",
-+        origin: ManagedEntityOrigin::Olt,
-+        actions: ACTIONS_OLT_RW,
-+        attributes: VENDOR_65330_ATTRIBUTES,
-+    },
-+    ManagedEntityDefinition {
-+        class_id: CLASS_VENDOR_65346,
-+        name: "Vendor class 65346",
-+        origin: ManagedEntityOrigin::Olt,
-+        actions: ACTIONS_OLT_RW,
-+        attributes: VENDOR_65346_ATTRIBUTES,
-+    },
-+    ManagedEntityDefinition {
-+        class_id: CLASS_CUC_ONU_CAPABILITY,
-+        name: "CUC ONU capability",
-+        origin: ManagedEntityOrigin::Onu,
-+        actions: ACTIONS_GET,
-+        attributes: CUC_ONU_CAPABILITY_ATTRIBUTES,
-+    },
-+    ManagedEntityDefinition {
-+        class_id: CLASS_ONU_CAPABILITY,
-+        name: "ONU capability",
-+        origin: ManagedEntityOrigin::Onu,
-+        actions: ACTIONS_GET,
-+        attributes: ONU_CAPABILITY_ATTRIBUTES,
-+    },
-     ManagedEntityDefinition {
-         class_id: CLASS_CTC_LOID_AUTH,
-         name: "CTC LOID authentication",
 diff --git a/airoha-ponctl/files/pon.config b/airoha-ponctl/files/pon.config
-index 7d4af05..9854ac0 100644
+index 7d4af05..1f05ff3 100644
 --- a/airoha-ponctl/files/pon.config
 +++ b/airoha-ponctl/files/pon.config
-@@ -19,6 +19,8 @@ config omci 'line0_omci'
+@@ -19,6 +19,9 @@ config omci 'line0_omci'
  	option operator_id ''
  	option loid ''
  	option loid_password ''
-+	# auto enables Huawei vendor MEs only when the OLT identifies as HWTC.
++	# auto enables Huawei vendor MEs and ANI-G only when the OLT identifies as HWTC.
++	# Values: auto, on, off.
 +	option huawei_compat 'auto'
  
  config oam 'line0_oam'
  	option line 'line0'
-@@ -39,3 +41,7 @@ config oam 'line0_oam'
+@@ -39,3 +42,7 @@ config oam 'line0_oam'
  	option loid ''
  	option loid_password ''
  	option ge_ports '1'
@@ -1128,7 +601,7 @@ index 7d4af05..9854ac0 100644
 +	# serial8 (default), legacy, huawei54 or custom.
 +	option identity_layout 'serial8'
 diff --git a/luci-app-pon/htdocs/luci-static/resources/view/pon/config.js b/luci-app-pon/htdocs/luci-static/resources/view/pon/config.js
-index b5ab038..6599bba 100644
+index 70e497f..858132b 100644
 --- a/luci-app-pon/htdocs/luci-static/resources/view/pon/config.js
 +++ b/luci-app-pon/htdocs/luci-static/resources/view/pon/config.js
 @@ -50,6 +50,26 @@ function validateChipsetId(sectionId, value) {
@@ -1158,7 +631,7 @@ index b5ab038..6599bba 100644
  function isEponMode(mode) {
  	return (mode || '').indexOf('epon-') === 0;
  }
-@@ -222,6 +242,14 @@ return view.extend({
+@@ -226,6 +246,14 @@ return view.extend({
  		o.rmempty = true;
  		o.description = _('Seconds a data path may wait for PLOAM to assign its Alloc-ID before it is reported as failed. The ONU keeps waiting afterwards; 0 disables the timeout.');
  
@@ -1173,7 +646,7 @@ index b5ab038..6599bba 100644
  		s = m.section(form.TypedSection, 'oam', _('EPON OAM settings'));
  		s.anonymous = false;
  		s.addremove = false;
-@@ -230,6 +258,7 @@ return view.extend({
+@@ -234,6 +262,7 @@ return view.extend({
  		};
  		s.tab('authentication', _('Authentication'));
  		s.tab('identity', _('ONU identity'));
@@ -1181,7 +654,7 @@ index b5ab038..6599bba 100644
  
  		o = s.taboption('authentication', form.DummyValue, 'line', _('EPON configuration'));
  		o.default = '-';
-@@ -260,10 +289,12 @@ return view.extend({
+@@ -264,10 +293,12 @@ return view.extend({
  		o = s.taboption('identity', form.Value, 'model', _('ONU short model'));
  		o.rmempty = true;
  		o.validate = asciiLength(4, 4);
@@ -1194,7 +667,7 @@ index b5ab038..6599bba 100644
  
  		o = s.taboption('identity', form.Value, 'hardware_version', _('Hardware version'));
  		o.rmempty = true;
-@@ -285,6 +316,41 @@ return view.extend({
+@@ -289,6 +320,43 @@ return view.extend({
  		o.default = '1';
  		o.datatype = 'range(1,64)';
  
@@ -1216,7 +689,9 @@ index b5ab038..6599bba 100644
 +		o = s.taboption('compatibility', form.Value, 'identity_block', _('Identity data (hex)'));
 +		o.rmempty = true;
 +		o.depends({ operator: 'ctc', huawei_compat: '1', identity_layout: 'custom' });
-+		o.validate = validateHex;
++		o.validate = function(sectionId, value) {
++			return validateHexBytes(value, 54);
++		};
 +		o.description = _('Raw identity bytes; sent as-is without field padding. Leave empty unless you have the exact bytes.');
 +
 +		o = s.taboption('compatibility', form.Value, 'auth_info', _('OLT extra data (10 bytes, hex, normally empty)'));
@@ -1294,13 +769,13 @@ index 0a1941a..bd9001d 100644
  			row(_('CTC VLAN IDs'), displayVlanIds(values))
  		);
 diff --git a/luci-app-pon/po/zh_Hans/pon.po b/luci-app-pon/po/zh_Hans/pon.po
-index dd6062e..05b03e8 100644
+index 62fbd5a..06488d2 100644
 --- a/luci-app-pon/po/zh_Hans/pon.po
 +++ b/luci-app-pon/po/zh_Hans/pon.po
-@@ -941,3 +941,78 @@ msgstr "Alloc-ID 等待超时"
+@@ -947,3 +947,75 @@ msgstr "光模块"
  
- msgid "Seconds a data path may wait for PLOAM to assign its Alloc-ID before it is reported as failed. The ONU keeps waiting afterwards; 0 disables the timeout."
- msgstr "数据通道等待 PLOAM 分配 Alloc-ID 的秒数，超过后报告失败。之后 ONU 仍会继续等待；0 表示不超时。"
+ msgid "ALCL HGU port layout"
+ msgstr "ALCL HGU 端口布局"
 +
 +msgid "Huawei OLT compatibility"
 +msgstr "华为 OLT 兼容"
@@ -1340,9 +815,6 @@ index dd6062e..05b03e8 100644
 +
 +msgid "Optional 14-byte region field for mode 2; leave empty for zeros."
 +msgstr "模式二可选的 14 字节区域字段；留空表示全零。"
-+
-+msgid "Custom: manually entered identity data"
-+msgstr "自定义：手动输入的身份数据"
 +
 +msgid "Auto (recommended)"
 +msgstr "自动（推荐）"

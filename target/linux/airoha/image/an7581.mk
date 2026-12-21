@@ -106,31 +106,6 @@ define Device/gemtek_w1700k-ubi
 endef
 TARGET_DEVICES += gemtek_w1700k-ubi
 
-define Device/gemtek_xg2010g
-  DEVICE_VENDOR := Gemtek
-  DEVICE_MODEL := XG2010G
-  DEVICE_DTS := an7581-gemtek-xg2010g
-  KERNEL_LOADADDR := 0x8a000000
-  BLOCKSIZE := 128k
-  PAGESIZE := 2048
-  UBOOTENV_IN_UBI := 1
-  KERNEL_IN_UBI := 1
-  UBINIZE_OPTS := -E 5
-  KERNEL := kernel-bin | libdeflate-gzip
-  KERNEL_INITRAMFS := kernel-bin | lzma | \
-	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 128k
-  KERNEL_INITRAMFS_SUFFIX := -recovery.itb
-  IMAGES := sysupgrade.itb
-  IMAGE/sysupgrade.itb := append-kernel | \
-	fit gzip $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb external-static-with-rootfs | \
-	append-metadata
-  DEVICE_PACKAGES := kmod-gpio-button-hotplug kmod-leds-gpio \
-	kmod-phy-airoha-en8811h kmod-phy-realtek rtl826x-firmware \
-	kmod-airoha-en7572 kmod-airoha-xpon airoha-ponctl airoha-pond \
-	fitblk nand-utils ubi-utils
-endef
-TARGET_DEVICES += gemtek_xg2010g
-
 define Device/gemtek_xr1710g-ubi
   DEVICE_VENDOR := Gemtek
   DEVICE_MODEL := XR1710G
@@ -159,6 +134,32 @@ define Device/gemtek_xr1710g-ubi
   SOC := an7581
 endef
 TARGET_DEVICES += gemtek_xr1710g-ubi
+
+
+define Device/gemtek_xg2010g
+  DEVICE_VENDOR := Gemtek
+  DEVICE_MODEL := XG2010G
+  DEVICE_DTS := an7581-gemtek-xg2010g
+  KERNEL_LOADADDR := 0x8a000000
+  BLOCKSIZE := 128k
+  PAGESIZE := 2048
+  UBOOTENV_IN_UBI := 1
+  KERNEL_IN_UBI := 1
+  UBINIZE_OPTS := -E 5
+  KERNEL := kernel-bin | libdeflate-gzip
+  KERNEL_INITRAMFS := kernel-bin | lzma | \
+	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 128k
+  KERNEL_INITRAMFS_SUFFIX := -recovery.itb
+  IMAGES := sysupgrade.itb
+  IMAGE/sysupgrade.itb := append-kernel | \
+	fit gzip $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb external-static-with-rootfs | \
+	append-metadata
+  DEVICE_PACKAGES := kmod-gpio-button-hotplug kmod-leds-gpio \
+	kmod-phy-airoha-en8811h kmod-phy-realtek rtl826x-firmware \
+	kmod-airoha-en7572 kmod-airoha-xpon airoha-ponctl airoha-pond \
+	fitblk nand-utils ubi-utils
+endef
+TARGET_DEVICES += gemtek_xg2010g
 
 define Device/nokia_valyrian
   DEVICE_VENDOR := Nokia
@@ -258,7 +259,7 @@ define Device/fiberhome_hg5585f-common
   # PON and MT7916D read per-device calibration from factory UBI NVMEM cells.
   DEVICE_PACKAGES := kmod-gpio-button-hotplug kmod-leds-gpio kmod-usb3 \
     kmod-airoha-paged-bosa kmod-airoha-xpon airoha-ponctl airoha-pond \
-	 kmod-mt7915e kmod-mt7916-firmware wpad-openssl \
+	 kmod-mt7915e kmod-mt7916-firmware airoha-en7581-mt7916-npu-firmware wpad-openssl \
 	 fitblk nand-utils ubi-utils $(AIROHA_USB_STORAGE_PACKAGES)
 endef
 
@@ -270,6 +271,17 @@ define Device/fiberhome_hg5585f-images
 	fit gzip $$(KDIR)/image-$$(DEVICE_DTS).dtb external-static-with-rootfs | \
 	append-metadata
 endef
+
+define Device/fiberhome_hg5385f-ct
+  $(call Device/fiberhome_hg5585f-common)
+  DEVICE_MODEL := HG5385F
+  DEVICE_VARIANT := CT
+  DEVICE_DTS := an7581-fiberhome-hg5385f-ct
+  DEVICE_PACKAGES += kmod-phy-maxlinear
+  SUPPORTED_DEVICES += fiberhome,hg5385f-ct-usb-sfp
+  $(call Device/fiberhome_hg5585f-images)
+endef
+TARGET_DEVICES += fiberhome_hg5385f-ct
 
 define Device/fiberhome_hg5585f-ct
   $(call Device/fiberhome_hg5585f-common)
@@ -291,6 +303,17 @@ define Device/fiberhome_hg5585f-cu
   $(call Device/fiberhome_hg5585f-images)
 endef
 TARGET_DEVICES += fiberhome_hg5585f-cu
+
+define Device/fiberhome_hg5385f-ct-usb-sfp
+  $(call Device/fiberhome_hg5585f-common)
+  DEVICE_MODEL := HG5385F
+  DEVICE_VARIANT := CT-USB-SFP
+  DEVICE_DTS := an7581-fiberhome-hg5385f-ct-usb-sfp
+  DEVICE_PACKAGES += kmod-phy-maxlinear
+  SUPPORTED_DEVICES += fiberhome,hg5385f-ct
+  $(call Device/fiberhome_hg5585f-images)
+endef
+TARGET_DEVICES += fiberhome_hg5385f-ct-usb-sfp
 
 define Device/fiberhome_hg5585f-ct-usb-sfp
   $(call Device/fiberhome_hg5585f-common)
@@ -341,6 +364,7 @@ define Device/znxt_zn515xg-d
     kmod-usb3 kmod-usb-ledtrig-usbport kmod-phy-airoha-en8811h \
     kmod-airoha-en7572 kmod-airoha-xpon airoha-ponctl airoha-pond \
     kmod-mt7915e kmod-mt7916-firmware znxt-zn515-mt7916-eeprom \
+    airoha-en7581-mt7916-npu-firmware \
     wpad-openssl \
     nand-utils ubi-utils $(AIROHA_USB_STORAGE_PACKAGES)
   DEVICE_PACKAGES += fitblk

@@ -21,8 +21,7 @@ diff --git a/mt7996/mac.c b/mt7996/mac.c
 index c9163107847494d6601f2cd8550607e35788d1bc..fd96c3246351d28038a7c55c82702971d68e7eec 100644
 --- a/mt7996/mac.c
 +++ b/mt7996/mac.c
-@@ -631,6 +631,14 @@
- 				mt7996_mac_rx_no_flow_learn(fc, qos_ctl);
+@@ -632,4 +632,12 @@
  		mt7996_wed_check_ppe(dev, &dev->mt76.q_rx[q], msta, skb,
  				     *info);
 +		if (msta && msta->vif &&
@@ -35,4 +34,3 @@ index c9163107847494d6601f2cd8550607e35788d1bc..fd96c3246351d28038a7c55c82702971
 +		}
  		mt76_npu_check_ppe(&dev->mt76, skb, *info);
  	}
- 

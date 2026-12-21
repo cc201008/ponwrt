@@ -49,18 +49,18 @@ Assisted-by: Codex:gpt-5.6-sol
 Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
 ---
 diff --git a/drivers/net/ethernet/airoha/airoha_ppe.c b/drivers/net/ethernet/airoha/airoha_ppe.c
-index cccd55b..c1b46cd 100644
+index 5ebdcb7..cec335e 100644
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -6,6 +6,7 @@
- 
- #include <linux/airoha-eth.h>
+@@ -8,6 +8,7 @@
+ #include <linux/if_pppox.h>
+ #include <linux/if_vlan.h>
  #include <linux/ip.h>
 +#include <linux/etherdevice.h>
- #include <linux/ipv6.h>
- #include <linux/of_platform.h>
- #include <linux/platform_device.h>
-@@ -1018,75 +1019,245 @@ void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev)
+ #include <linux/ppp_defs.h>
+ #include <linux/jhash.h>
+ #include <linux/seq_file.h>
+@@ -1153,43 +1154,35 @@
  }
  
  static int
@@ -69,12 +69,14 @@ index cccd55b..c1b46cd 100644
 -				    u32 hash, bool rx_wlan)
 +airoha_ppe_foe_commit_subflow(struct airoha_ppe *ppe,
 +			      const struct airoha_foe_entry *bridge,
-+			      u32 hash, bool rx_wlan)
++			      u32 hash, bool rx_wlan,
++			      struct airoha_foe_entry *committed)
  {
  	u32 mask = AIROHA_FOE_IB1_BIND_PACKET_TYPE | AIROHA_FOE_IB1_BIND_UDP;
  	struct airoha_foe_entry *hwe_p, hwe;
 -	struct airoha_flow_table_entry *f;
- 	int type;
+-	int type;
++	int type, err;
  
  	hwe_p = airoha_ppe_foe_get_entry_locked(ppe, hash);
  	if (!hwe_p)
@@ -115,8 +117,9 @@ index cccd55b..c1b46cd 100644
  		/* setting smac_id to 0xf instruct the hw to keep original
  		 * source mac address
  		 */
- 		hwe.ipv6.l2.src_mac_hi = FIELD_PREP(AIROHA_FOE_MAC_SMAC_ID,
- 						    0xf);
+@@ -1197,23 +1190,198 @@
+ 						    0xf) |
+ 					 (hwe.ipv6.l2.src_mac_hi & AIROHA_FOE_MAC_PPPOE_ID);
  	} else {
 -		memcpy(&hwe.bridge.l2, &e->data.bridge.l2,
 +		memcpy(&hwe.bridge.l2, &bridge->bridge.l2,
@@ -132,7 +135,10 @@ index cccd55b..c1b46cd 100644
 +	hwe.bridge.data = bridge->bridge.data;
  commit:
 -	airoha_ppe_foe_commit_entry(ppe, &hwe, hash, rx_wlan);
-+	return airoha_ppe_foe_commit_entry(ppe, &hwe, hash, rx_wlan);
++	err = airoha_ppe_foe_commit_entry(ppe, &hwe, hash, rx_wlan);
++	if (committed)
++		*committed = hwe;
++	return err;
 +}
 +
 +static int
@@ -147,7 +153,8 @@ index cccd55b..c1b46cd 100644
 +	if (!f)
 +		return -ENOMEM;
 +
-+	err = airoha_ppe_foe_commit_subflow(ppe, &e->data, hash, rx_wlan);
++	err = airoha_ppe_foe_commit_subflow(ppe, &e->data, hash, rx_wlan,
++					    &f->data);
 +	if (err) {
 +		kfree(f);
 +		return err;
@@ -156,6 +163,8 @@ index cccd55b..c1b46cd 100644
 +	hlist_add_head(&f->l2_subflow_node, &e->l2_flows);
 +	f->type = FLOW_TYPE_L2_SUBFLOW;
 +	f->hash = hash;
+ 	f->slot_gen = ppe->slots[hash].generation;
+-	f->data = hwe;
  
  	return 0;
  }
@@ -309,9 +318,12 @@ index cccd55b..c1b46cd 100644
 +	return local;
 +}
 +
- static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
- 					struct sk_buff *skb,
- 					u32 hash, bool rx_wlan)
+ static bool airoha_ppe_fin_data_skb(struct sk_buff *skb,
+ 				    const struct airoha_foe_entry *hwe);
+ 
+@@ -1289,13 +1457,20 @@
+ 					u32 hash, bool rx_wlan,
+ 					bool fin_relearn)
  {
 +	struct airoha_foe_entry bridge_hwe = {};
  	struct airoha_flow_table_entry *e;
@@ -330,31 +342,32 @@ index cccd55b..c1b46cd 100644
  	spin_lock_bh(&ppe_lock);
  
  	hwe = airoha_ppe_foe_get_entry_locked(ppe, hash);
-@@ -1114,7 +1285,8 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
+@@ -1333,7 +1508,8 @@
+ 		if (fin_relearn && ((hwe->ib1 ^ e->data.ib1) &
+ 				    AIROHA_FOE_IB1_BIND_PACKET_TYPE))
  			continue;
- 		}
- 
 -		if (!airoha_ppe_foe_compare_entry(e, hwe))
 +		if ((local && e->type == FLOW_TYPE_L2) ||
 +		    !airoha_ppe_foe_compare_entry(e, hwe))
  			continue;
- 
- 		airoha_ppe_foe_commit_entry(ppe, &e->data, hash, rx_wlan);
-@@ -1124,6 +1296,8 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
+ 		if (!airoha_ppe_bind_qos(e, skb))
+ 			continue;
+@@ -1349,7 +1525,7 @@
  
  	if (commit_done)
  		goto unlock;
-+	if (local)
-+		goto unlock;
+-	if (fin_relearn)
++	if (local || fin_relearn)
+ 		goto unlock;
  
- l2_lookup:
- 	airoha_ppe_foe_set_bridge_addrs(&br, eth_hdr(skb));
-@@ -1131,6 +1305,8 @@ l2_lookup:
+ 	if (FIELD_GET(AIROHA_FOE_IB1_BIND_PACKET_TYPE, hwe->ib1) != PPE_PKT_TYPE_BRIDGE) {
+@@ -1363,6 +1539,9 @@
  				   airoha_l2_flow_table_params);
  	if (e)
  		airoha_ppe_foe_commit_subflow_entry(ppe, e, hash, rx_wlan);
 +	else if (bridge_ready)
-+		airoha_ppe_foe_commit_subflow(ppe, &bridge_hwe, hash, rx_wlan);
++		airoha_ppe_foe_commit_subflow(ppe, &bridge_hwe, hash, rx_wlan,
++					      NULL);
  unlock:
  	spin_unlock_bh(&ppe_lock);
  }

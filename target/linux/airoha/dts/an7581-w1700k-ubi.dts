@@ -106,3 +106,7 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&hsuart_pins>;
 };
+
+&pcie0 {
+	max-link-speed = <2>;
+};

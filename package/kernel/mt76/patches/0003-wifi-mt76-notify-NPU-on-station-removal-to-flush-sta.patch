@@ -74,12 +74,11 @@ Signed-off-by: Ryan Chen <rchen14b@gmail.com>
  
 --- a/mt7996/main.c
 +++ b/mt7996/main.c
-@@ -2092,6 +2092,8 @@
- 	mt76_wcid_cleanup(&dev->mt76, &msta_link->wcid);
+@@ -2090,4 +2090,7 @@
+ 	spin_unlock_bh(&dev->mt76.sta_poll_lock);
  
- 	if (msta_link->wcid.link_valid) {
++	if (msta_link->wcid.link_valid)
 +		mt76_npu_del_sta(&dev->mt76, msta_link->wcid.phy_idx,
 +				 msta_link->wcid.idx);
- 		mt7996_sta_deflink_release(dev, sta, link_id);
- 		msta_link->wcid.link_valid = false;
- 		/* odd TIDs leave on the default link until another link joins */
+ 	mt76_wcid_cleanup(&dev->mt76, &msta_link->wcid);
+ 

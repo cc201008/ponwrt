@@ -20,19 +20,18 @@ performs the same tag push or pop selected by the bridge path.
 Signed-off-by: Yanghan Ye <yyh94306@gmail.com>
 ---
 diff --git a/drivers/net/ethernet/airoha/airoha_ppe.c b/drivers/net/ethernet/airoha/airoha_ppe.c
-index c1b46cd..05b3782 100644
+index cec335e..bb5ce80 100644
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -12,6 +12,8 @@
- #include <linux/platform_device.h>
- #include <linux/rhashtable.h>
+@@ -20,6 +20,7 @@
+ #include <linux/udp.h>
+ #include <net/ip.h>
  #include <net/ipv6.h>
 +#include <linux/if_bridge.h>
-+#include <linux/if_vlan.h>
  #include <net/pkt_cls.h>
  #include <net/route.h>
  
-@@ -1159,10 +1161,13 @@ airoha_ppe_foe_prepare_bridge_subflow(struct airoha_ppe *ppe,
+@@ -1301,10 +1302,13 @@
  				      struct airoha_foe_entry *hwe)
  {
  	struct net_device_path_stack stack;
@@ -47,7 +46,7 @@ index c1b46cd..05b3782 100644
  
  	if (!is_valid_ether_addr(eh->h_source) ||
  	    !is_valid_ether_addr(eh->h_dest))
-@@ -1174,18 +1179,46 @@ airoha_ppe_foe_prepare_bridge_subflow(struct airoha_ppe *ppe,
+@@ -1316,18 +1320,46 @@
  	if (!skb->dev)
  		return false;
  
@@ -100,7 +99,7 @@ index c1b46cd..05b3782 100644
  	if (err || stack.num_paths < 2 ||
  	    stack.path[0].type != DEV_PATH_BRIDGE) {
  		rcu_read_unlock();
-@@ -1193,6 +1226,12 @@ airoha_ppe_foe_prepare_bridge_subflow(struct airoha_ppe *ppe,
+@@ -1335,6 +1367,12 @@
  		return false;
  	}
  

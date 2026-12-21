@@ -33,6 +33,7 @@ an7581_setup_interfaces()
 		;;
 	fiberhome,hg5382a|\
 	fiberhome,hg5582a|\
+	fiberhome,hg5385f-ct|\
 	fiberhome,hg5585f-ct)
 		case "$VARIANT" in
 			usb-sfp)

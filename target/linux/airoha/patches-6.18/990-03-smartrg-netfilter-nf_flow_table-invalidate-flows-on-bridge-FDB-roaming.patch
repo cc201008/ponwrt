@@ -54,7 +54,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  static void
  flow_offload_fill_dir(struct flow_offload *flow,
  		      enum flow_offload_tuple_dir dir)
-@@ -352,6 +366,12 @@ int flow_offload_add(struct nf_flowtable *flow_table, struct flow_offload *flow)
+@@ -352,6 +366,12 @@
  
  	nf_ct_refresh(flow->ct, NF_CT_DAY);
  
@@ -67,7 +67,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  	if (nf_flowtable_hw_offload(flow_table)) {
  		__set_bit(NF_FLOW_HW, &flow->flags);
  		nf_flow_offload_add(flow_table, flow);
-@@ -383,6 +403,11 @@ EXPORT_SYMBOL_GPL(flow_offload_refresh);
+@@ -383,6 +403,11 @@
  static void flow_offload_del(struct nf_flowtable *flow_table,
  			     struct flow_offload *flow)
  {
@@ -79,7 +79,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  	rhashtable_remove_fast(&flow_table->rhashtable,
  			       &flow->tuplehash[FLOW_OFFLOAD_DIR_ORIGINAL].node,
  			       nf_flow_offload_rhash_params);
-@@ -751,6 +776,9 @@ int nf_flow_table_init(struct nf_flowtable *flowtable)
+@@ -751,6 +776,9 @@
  	INIT_DELAYED_WORK(&flowtable->gc_work, nf_flow_offload_work_gc);
  	flow_block_init(&flowtable->flow_block);
  	init_rwsem(&flowtable->flow_block_lock);
@@ -89,7 +89,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  
  	err = rhashtable_init(&flowtable->rhashtable,
  			      &nf_flow_offload_rhash_params);
-@@ -803,6 +831,115 @@ void nf_flow_table_cleanup(struct net_device *dev)
+@@ -803,6 +831,115 @@
  }
  EXPORT_SYMBOL_GPL(nf_flow_table_cleanup);
  
@@ -205,7 +205,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  void nf_flow_table_free(struct nf_flowtable *flow_table)
  {
  	mutex_lock(&flowtable_lock);
-@@ -901,8 +1038,27 @@ static int __init nf_flow_table_module_init(void)
+@@ -901,8 +1038,27 @@
  	if (ret)
  		goto out_bpf;
  
@@ -233,7 +233,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  out_bpf:
  	nf_flow_table_offload_exit();
  out_offload:
-@@ -912,6 +1068,11 @@ out_offload:
+@@ -912,6 +1068,11 @@
  
  static void __exit nf_flow_table_module_exit(void)
  {
@@ -247,7 +247,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  	nf_flow_table_offload_exit();
 --- a/include/net/netfilter/nf_flow_table.h
 +++ b/include/net/netfilter/nf_flow_table.h
-@@ -87,6 +87,9 @@ struct nf_flowtable {
+@@ -86,6 +86,9 @@
  	struct flow_block		flow_block;
  	struct rw_semaphore		flow_block_lock; /* Guards flow_block */
  	possible_net_t			net;
@@ -257,7 +257,7 @@ Signed-off-by: Chad Monroe <chad@monroe.io>
  };
  
  static inline bool nf_flowtable_hw_offload(struct nf_flowtable *flowtable)
-@@ -94,6 +97,13 @@ static inline bool nf_flowtable_hw_offload(struct nf_flowtable *flowtable)
+@@ -93,6 +96,13 @@
  	return flowtable->flags & NF_FLOWTABLE_HW_OFFLOAD;
  }
  
