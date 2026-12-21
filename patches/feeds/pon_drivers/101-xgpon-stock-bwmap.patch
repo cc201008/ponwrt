@@ -1,3 +1,15 @@
+diff --git a/airoha-xpon/Makefile b/airoha-xpon/Makefile
+index 005c176..1c9629c 100644
+--- a/airoha-xpon/Makefile
++++ b/airoha-xpon/Makefile
+@@ -17,7 +17,6 @@ define KernelPackage/airoha-xpon
+   DEPENDS:=@(TARGET_airoha_an7581||TARGET_airoha_an7583) +kmod-airoha-pon-frontend
+   FILES:=$(PKG_BUILD_DIR)/airoha-xpon.ko
+   AUTOLOAD:=$(call AutoProbe,airoha-xpon)
+-  MODPARAMS:=$(if $(CONFIG_TARGET_airoha_an7583),xgpon_stock_bwmap=1)
+   KCONFIG:=
+ endef
+ 
 diff --git a/airoha-xpon/src/airoha-xpon-control.c b/airoha-xpon/src/airoha-xpon-control.c
 index 9ef7e85..3849763 100644
 --- a/airoha-xpon/src/airoha-xpon-control.c
@@ -46,3 +58,22 @@ index 9ef7e85..3849763 100644
  	NULL,
  };
  static const struct attribute_group airoha_xpon_group = {
+diff --git a/airoha-xpon/src/airoha-xpon-xgpon.c b/airoha-xpon/src/airoha-xpon-xgpon.c
+index 2ac973e..88d4b1f 100644
+--- a/airoha-xpon/src/airoha-xpon-xgpon.c
++++ b/airoha-xpon/src/airoha-xpon-xgpon.c
+@@ -12,11 +12,11 @@
+ #include "airoha-xpon-xgpon.h"
+ #include "airoha-xpon-epon.h"
+ 
+-static bool xgpon_stock_bwmap;
+-module_param(xgpon_stock_bwmap, bool, 0444);
++static bool xgpon_stock_bwmap = true;
++module_param(xgpon_stock_bwmap, bool, 0644);
+ MODULE_PARM_DESC(
+ 	xgpon_stock_bwmap,
+-	"Use AN7583 XG-PON BWmap grant filters");
++	"Restore the stock XG-PON BWmap check baseline (default: on)");
+ 
+ static void airoha_xpon_xgpon_release_mac_interfaces(struct airoha_xpon *xpon)
+ {

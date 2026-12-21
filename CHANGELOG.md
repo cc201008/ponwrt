@@ -35,8 +35,10 @@ ImmortalWrt 上游合并不逐项展开，仅记录会影响本设备构建或�
   `huawei_compat=auto/on/off`、`wait_for_olt_vendor`（60s 内轮询
   `olt_vendor_id`）、条件化 ANI-G/厂商 ME 与 LuCI 中文界面；`pon_drivers`
   合并 pbs05 更新（冲突保留本地 drain/PLOAM 与上游 MBI overrun 恢复），
-  补丁 101 只保留 `olt_vendor_id` sysfs，BWmap 参数与诊断由上游提供
-  （`xgpon_stock_bwmap` 默认关闭）。Rust 单测通过。
+  补丁 101 保留 `olt_vendor_id` sysfs；BWmap 沿用上游逻辑，但本地补丁移除
+  按 AN7583 条件的 `MODPARAMS`，并把 `xgpon_stock_bwmap` 默认值设为 `true`
+  （`0644` 可写），使 AN7581/AN7583 都默认恢复 `0x00820000`、无需用户配置。
+  Rust 单测通过。
 - mt76：保留本地 `0003/100/110/9993/9994`；`0003` 和 `9994` 收窄 hunk
   上下文，使补丁同时适用于上游 `d51a5f8f` 与 pbs05 fork `5971819b`；
   mt76 包补丁 strict 检查 0 offset/0 fuzz。

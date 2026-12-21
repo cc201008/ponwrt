@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | EPON CTC OAM | `serial8` | 8 字节 PON SN：厂商 4 + 序列号 4，保持原行为 |
 | EPON 华为兼容 | 关闭 | 只有勾选后才启用私有 OUI 和 54 字节身份块 |
-| XG-PON BWM | 关闭 | 上游 `xgpon_stock_bwmap` 模块参数默认 `0`，需要时手动开启 |
+| XG-PON BWM | 开启 | 本地驱动补丁统一默认开启，无需配置，AN7581/AN7583 一致 |
 | XG-PON OMCI 华为兼容 | `auto` | 检测到 OLT vendor `HWTC` 时启用 ANI-G/厂商 ME |
 | OMCC 版本 | `0xb0` | 不随华为兼容自动改为 `0x86` |
 
@@ -61,15 +61,9 @@ uci commit pon
 
 ### BWM
 
-上游 `airoha-xpon` 已提供 `xgpon_stock_bwmap` 模块参数（默认 `0`，启用后仅在 XG-PON 写入 `DBG_BWM_CHK_CTRL=0x00820000`）以及 `pon_mac` 的 BWmap 诊断输出；本地驱动补丁只保留 `olt_vendor_id` sysfs 属性，供 OMCI `auto` 模式识别 OLT 厂商。
+上游 `airoha-xpon` 已提供 `xgpon_stock_bwmap` 参数、BWmap 恢复逻辑和 `pon_mac` 诊断输出，但默认值关闭，并在 `Makefile` 里只对 AN7583 目标注入 `xgpon_stock_bwmap=1`。本地驱动补丁去掉了这个按 SoC 的 `MODPARAMS`，同时把驱动默认值设为 `true`、权限保持 `0644` 可写，使 AN7581 和 AN7583 的 XG-PON 行为一致：**默认在 MAC 激活时写入 `DBG_BWM_CHK_CTRL=0x00820000`（stock 基线），普通用户不需要配置模块参数**。本地驱动补丁同时保留 `olt_vendor_id` sysfs，供 OMCI `auto` 模式识别 OLT 厂商。
 
-当前实测集中在 XG-PON；XGS-PON 未上板验证。需要开启时编辑 `/etc/modules.d/*airoha-xpon*`，加入：
-
-```sh
-xgpon_stock_bwmap=1
-```
-
-然后重启。查看状态：
+该参数只影响硬件对 OLT 下发 BWmap 的检查/过滤控制，不改变 PON 模式、OMCI 或数据面。当前实测集中在 XG-PON；XGS-PON 未上板验证（上游逻辑只在 XG-PON 模式写入）。查看状态：
 
 ```sh
 cat /sys/module/airoha_xpon/parameters/xgpon_stock_bwmap
@@ -83,7 +77,7 @@ bwmap_check_control: 0x00820000
 bwmap_check_status: ...
 ```
 
-出现异常时把参数改回 `0` 或移除，然后重启。
+仅在排查异常时可选关闭：可写 `/sys/module/airoha_xpon/parameters/xgpon_stock_bwmap` 为 `0`（下次 MAC 激活生效），或在 `/etc/modules.d/*airoha-xpon*` 中加入 `xgpon_stock_bwmap=0` 后重启。
 
 ### OMCI
 
