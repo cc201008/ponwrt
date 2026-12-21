@@ -3,6 +3,48 @@
 本文件记录固件仓库的重要功能、稳定性和维护变更。常规的
 ImmortalWrt 上游合并不逐项展开，仅记录会影响本设备构建或运行行为的内容。
 
+## 2026-12-21
+
+### pbs05 同步（f6977f2 → 22ef18f）
+
+- 合并 `pbs05/ponwrt` `22ef18f937`：在共同上游 `78eb1c4a` 之上带入 21 个
+  pbs05 提交；`vendor.lock` 的 pbs05 更新到 `22ef18f937`，upstream 保持
+  `78eb1c4a`。
+- 设备与产品层：新增 FiberHome HG5385F-CT / USB-SFP（AN7581）与
+  HG5380A/HG5580A UBI（AN7583）、AN7583 Clanker NPU 固件包、AN7581
+  MT7916 NPU 固件包及条件切换的 `pbs05/mt76` 源、mac80211 intra-BSS
+  offload hook；新增 QDMA IRQ 亲和性脚本与按内存调整 socket 默认值的
+  `ponwrt-net-tune`（保留本地 MT7916 CPU 亲和性脚本，二者分别处理
+  QDMA IRQ 与 WiFi worker）；sysupgrade 要求解析成功的 UBI 卷名；发布
+  流程缓存与 profile 索引更新。保留本地 HG5582A、Nokia XG-140G-MD/TF/MF
+  UBI 设备。
+- 种子配置：在 pbs05 种子基础上恢复本地预构建 Rust 工具链、语音包、
+  本地设备以及已清理的上游失效内核符号；`FEED_video`/`pon_drivers`/
+  `pon_userspace` 跟随 pbs05 关闭并显式加 `# CONFIG_FEED_pon is not set`。
+  `rmem_default`/`wmem_default=524288` 只保留在 `/etc/sysctl.conf`，移除
+  `sysctl.d/10-default.conf` 中的重复项，避免与 pbs05 `ponwrt-net-tune`
+  叠加。
+- 内核补丁栈：pbs05 新增的 WED/NPU/PON 补丁按本地 6.18.67 已刷新栈重新
+  生成 hunk/上下文（pbs05 原栈自身 strict 有 293 offset/11 fuzz）；`915-01`
+  按 pbs05 删除，本地 smartrg 补丁重编号为 `990-03`；`9990`/`9993` 基于新
+  `932`/`998-10` 重做；generic `951` BBRv3 刷新；`951` 最终版本保留 pbs05
+  的 TCP collapse accounting 更新。`scripts/check-patch-stack.sh airoha --strict`
+  849 个补丁全部通过（0 offset/fuzz/hunk/stat/lint）。
+- 华为 OLT 兼容：`pon_userspace` 补丁基于 `c5c145a`（上游 `080cd9a`/
+  `7f1783f` + ALCL HGU）重建，保留 OAM 54 字节身份布局与自定义模式、OMCI
+  `huawei_compat=auto/on/off`、`wait_for_olt_vendor`（60s 内轮询
+  `olt_vendor_id`）、条件化 ANI-G/厂商 ME 与 LuCI 中文界面；`pon_drivers`
+  合并 pbs05 更新（冲突保留本地 drain/PLOAM 与上游 MBI overrun 恢复），
+  补丁 101 只保留 `olt_vendor_id` sysfs，BWmap 参数与诊断由上游提供
+  （`xgpon_stock_bwmap` 默认关闭）。Rust 单测通过。
+- mt76：保留本地 `0003/100/110/9993/9994`；`0003` 和 `9994` 收窄 hunk
+  上下文，使补丁同时适用于上游 `d51a5f8f` 与 pbs05 fork `5971819b`；
+  mt76 包补丁 strict 检查 0 offset/0 fuzz。
+- 校验：`scripts/check-airoha-critical.sh` 通过；`check-seed-symbols.sh`
+  对 an7581（1158 符号）和 an7583（1119 符号）全部生效；feeds
+  update/install 与 `scripts/apply-feed-patches.sh`（驱动/用户空间补丁）
+  通过。
+
 ## 2026-12-16
 
 ### ImmortalWrt 上游同步（aea2f224 → 78eb1c4a）

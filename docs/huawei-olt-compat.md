@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | EPON CTC OAM | `serial8` | 8 字节 PON SN：厂商 4 + 序列号 4，保持原行为 |
 | EPON 华为兼容 | 关闭 | 只有勾选后才启用私有 OUI 和 54 字节身份块 |
-| XG-PON BWM | 开启 | MAC 激活时写 `DBG_BWM_CHK_CTRL=0x00820000` |
+| XG-PON BWM | 关闭 | 上游 `xgpon_stock_bwmap` 模块参数默认 `0`，需要时手动开启 |
 | XG-PON OMCI 华为兼容 | `auto` | 检测到 OLT vendor `HWTC` 时启用 ANI-G/厂商 ME |
 | OMCC 版本 | `0xb0` | 不随华为兼容自动改为 `0x86` |
 
@@ -61,7 +61,15 @@ uci commit pon
 
 ### BWM
 
-`xgpon_stock_bwmap` 模块参数，默认 `1`。当前实测集中在 XG-PON；XGS-PON 未上板验证，若出现异常可用 `xgpon_stock_bwmap=0` 回退。
+上游 `airoha-xpon` 已提供 `xgpon_stock_bwmap` 模块参数（默认 `0`，启用后仅在 XG-PON 写入 `DBG_BWM_CHK_CTRL=0x00820000`）以及 `pon_mac` 的 BWmap 诊断输出；本地驱动补丁只保留 `olt_vendor_id` sysfs 属性，供 OMCI `auto` 模式识别 OLT 厂商。
+
+当前实测集中在 XG-PON；XGS-PON 未上板验证。需要开启时编辑 `/etc/modules.d/*airoha-xpon*`，加入：
+
+```sh
+xgpon_stock_bwmap=1
+```
+
+然后重启。查看状态：
 
 ```sh
 cat /sys/module/airoha_xpon/parameters/xgpon_stock_bwmap
@@ -75,21 +83,17 @@ bwmap_check_control: 0x00820000
 bwmap_check_status: ...
 ```
 
-要临时关闭，编辑 `/etc/modules.d/*airoha-xpon*`，加入：
-
-```
-xgpon_stock_bwmap=0
-```
-
-然后重启。
+出现异常时把参数改回 `0` 或移除，然后重启。
 
 ### OMCI
 
-`huawei_compat=auto/on/off`：
+`huawei_compat=auto/on/off`（默认 `auto`）：
 
-- `auto`：驱动暴露 `olt_vendor_id`，`pond` 检测到 `HWTC` 时启用 ANI-G/`0xfff9`/`0xffb1`；
+- `auto`：`pond` 通过本地驱动补丁暴露的 `olt_vendor_id` sysfs 等待/轮询 OLT 厂商，检测到 `HWTC` 时启用 ANI-G/`0xfff9`/`0xffb1`；其他 OLT 或读取不到厂商时保持关闭；
 - `on`：强制启用；
 - `off`：保持原行为。
+
+本地 `pon_userspace` 补丁以上游 `080cd9a`/`7f1783f` 的华为兼容实现为基线，只保留 `auto/on/off`、`wait_for_olt_vendor` 以及按需启用 ANI-G/厂商 ME 等本地增量。
 
 ```sh
 uci set pon.line0_omci.huawei_compat='auto'
@@ -109,5 +113,5 @@ uci commit pon
 ## 已知未修
 
 - #139 业务 GEM 下行恒 0 / TX 描述符泄漏；
-- XG-PON RX MBI overrun 恢复；
 - EPON MPCP/OAM MAC 双源（只有手动改 `pon0` MAC 且 OAM 先启动时触发；不改 MAC 即不受影响）。
+- 驱动已合入 pbs05 的 rate-limited XG-PON RX MBI overrun 恢复与 ranging/Alloc-ID 更新，仍需上板验证。

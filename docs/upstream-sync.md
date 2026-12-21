@@ -58,19 +58,27 @@ git fetch pbs05 && git merge pbs05/master
 
 ### 冲突裁决约定
 
-- `target/linux/airoha/{dts,image,base-files}` 的**设备表**：以 pbs05 为准，
+- `target/linux/airoha/{dts,image,base-files}` 的**设备表**：以 pbs05 为准
+  （包括新增的 FiberHome HG5385F-CT/USB-SFP、HG5380A/HG5580A UBI），
   额外保留本仓库自己的 FiberHome HG5582A、Nokia XG-140G-MD/TF (AN7581)、
   Nokia XG-140G-MF (AN7583)，以及上游官方新增的 Gemtek XR1710G (UBI)
   （随 `upstream/master` 进入，2026-12-10 起重新保留）。
   不要再把 naoki66 的 XG2010G UBI/2G 设备线加回来。
+- `configs/*.config`：同样以 pbs05 种子为基线，但必须保留本地自定义：
+  预构建 Rust 工具链开关、语音包（`kmod-an758x-*`、`asterisk-*`、
+  `luci-app-voip`）、本地设备 profile，以及此前清掉的上游已删内核符号
+  （`MEMCG_KMEM`/`CIFS_ACL` 等）。`FEED_video`/`pon_drivers`/`pon_userspace`
+  跟随 pbs05 关闭，并显式写 `# CONFIG_FEED_pon is not set`。
 - **`target/linux/**/patches-*`（L1 内核补丁栈）：以官方系列为基座，产品补丁按功能叠加，同一功能只保留一份实现。**
   直接并集不同供应商的整套补丁会出现"同号不同名""同功能两份实现"
   "补丁对当前内核已失效"等情况，`patch-kernel.sh` 失败即 `exit 1`。
   当前基准是 **pbs05/ImmortalWrt 的 bridge flowtable 官方系列 `675-01..675-14`**
-  （随 pbs05 合并更新）；`650`、`915-01` 跟随该系列刷新。产品侧只保留
-  真正需要的补丁（如 `922` 本地适配版、`925/930`、`928`/`929`、
-  `9990/9993`、`9999-11`），以及共享驱动修复（`204`、`625/628/629`、
-  `743/744/747`、`910-02`、`914/914b`、`990-01`）。
+  以及 pbs05 的 AN7581 WED/NPU/PON 系列（`931/932/941/947/948/951/990-01/02/
+  991-996/998/999` 等，随 pbs05 合并更新）。本地 `915-01` 已随 pbs05 删除
+  （pbs05 的 bridge flowtable 系列已覆盖），本地 smartrg 补丁重编号为 `990-03`。
+  产品侧只保留真正需要的补丁（如 `922` 本地适配版、`925/930`、`928`/`929`、
+  `9990/9993`、`9999-11`、`990-03`），以及共享驱动修复（`204`、`625/628/629`、
+  `743/744/747`、`910-02`、`914/914b`）。
   官方已有同功能实现的旧副本一律删除，不叠加。每改一个补丁都要过
   `scripts/check-patch-stack.sh`。
   - `748`（USB1 HSGMII）已删除：上游 `257-02` 的 Serdes `set_mode`
@@ -78,6 +86,9 @@ git fetch pbs05 && git merge pbs05/master
   - `310-11`/`310-12` 暂不加入：`310-11` 与本地 `922` 重复，`310-12`
     的 `port->lock` 转换已由本地 `310-10` 覆盖。
   - `9999-12` 的 `thoff==0` 检查已由 `675-09` 吸收，不再单独保留。
+  - pbs05 的新 AN7581 WED/NPU/PON 补丁是基于 pbs05 自身未刷新的补丁栈写的；
+    pbs05 `22ef18f937` 直接跑 `--strict` 本身就有大量 offset/fuzz。合并后要按
+    1a 节对本地 6.18.67 刷新后的基线重新生成 hunk/上下文，保持最终内核树不变。
 - 纯产品开关（wireguard、i2c-tools 等）：以 `configs/*.config` 为准
 
 ## 校验
@@ -115,7 +126,8 @@ scripts/check-airoha-critical.sh
 #     源码并用与 patch-kernel.sh 相同的参数回放补丁，检查 reject、hunk 计数、
 #     diffstat、offset/fuzz；不依赖 build_dir（dl/ 缺归档时才回退 make prepare）。
 #     加 --with-tools 可把 tools/ 纳入范围，--strict 要求 0 offset / 0 fuzz。
-scripts/check-package-patches.sh aea2f224 78eb1c4a
+scripts/check-package-patches.sh 78eb1c4a 22ef18f937
+scripts/check-package-patches.sh 78eb1c4a 22ef18f937 --pkg mt76 --strict --no-prepare
 
 # 2) 种子符号是否还有效（每个种子跑一次 defconfig）
 ./scripts/feeds update -a && ./scripts/feeds install -a
@@ -144,6 +156,13 @@ feed 没挂上、包被移出主树时，符号会被 Kconfig **静默丢弃**�
   当时 `check-patch-stack.sh --strict`、`check-airoha-critical.sh`、
   seed 检查和 `make target/linux/compile` 全绿，因为它们都不碰
   `package/`。同步时务必跑 `scripts/check-package-patches.sh <旧基线> <新提交>`。
+- **mt76 条件切换 pbs05 fork**：pbs05 在 `package/kernel/mt76/Makefile`
+  中按 `CONFIG_PACKAGE_airoha-en7581-mt7916-npu-firmware` 条件切到
+  `https://github.com/pbs05/mt76`（`an7581-npu` 分支 `5971819b`），否则用
+  `openwrt/mt76` `d51a5f8f`。`patches/` 会套到两棵源码树，`0003`/`9993`/
+  `9994` 的 hunk 上下文必须两边都能套用（`0003`/`9994` 已收窄上下文，
+  对 fork 只有 offset 但成功，对上游 0 offset）。`check-package-patches.sh`
+  只检查 `dl/` 中的上游归档；新增或刷新 mt76 补丁后还要对 fork 干跑验证。
 - **上游删镜像命令（`Build/gzip`）**：上游 `215d0527ca treewide: use
   libdeflate for gzip` 删掉了 `Build/gzip`，把设备定义改成
   `libdeflate-gzip`。我们 `target/linux/airoha/image/{an7581,an7583}.mk`
@@ -172,7 +191,8 @@ feed 没挂上、包被移出主树时，符号会被 Kconfig **静默丢弃**�
   那次同步删掉 `MEMCG_KMEM`、`CIFS_ACL`、`HFS_FS_POSIX_ACL`、`HFSPLUS_FS_POSIX_ACL`、
   `NFS_ACL_SUPPORT`）以及整个 kernel 6.12 支持。种子里残留这些符号不会报错，但
   `make defconfig` 会静默丢弃 —— `scripts/check-seed-symbols.sh` 会报「符号被丢弃」，
-  按提示从 `configs/*.config` 删掉即可。
+  按提示从 `configs/*.config` 删掉即可。2026-12-21 按 pbs05 种子重写时这些旧符号
+  会重新带进来，重写后必须保留本地清理并跑一次 seed 检查。
 - `patches/feeds/<feed>/...` 只对 `feeds.conf.default` 里存在的 feed 生效；feed 被移除后
   目录要一起删，否则构建前会打印 "feed is not present" 并跳过。
 - **`gh` 会认错仓库**：checkout 里一旦存在名为 `upstream` 的 remote（同步流程会加），
