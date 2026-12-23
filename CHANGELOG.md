@@ -3,6 +3,15 @@
 本文件记录固件仓库的重要功能、稳定性和维护变更。常规的
 ImmortalWrt 上游合并不逐项展开，仅记录会影响本设备构建或运行行为的内容。
 
+## 2026-12-23
+
+### pbs05 同步（22ef18f → c2dec6d）
+
+- 合并 `pbs05/ponwrt` `c2dec6dfb8`：将 `Device/an7583-ubi-images` 从
+  `fiberhome_hg5x80a-ubi` 公共定义移到 HG5380A/HG5580A 各自的
+  `DEVICE_DTS` 赋值之后，确保 recovery/sysupgrade 镜像配方使用正确的
+  board DTB。`vendor.lock` 的 pbs05 更新到 `c2dec6dfb8`。
+
 ## 2026-12-21
 
 ### pbs05 同步（f6977f2 → 22ef18f）
